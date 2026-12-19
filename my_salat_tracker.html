@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Salat Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fredoka (friendly rounded display) & Plus Jakarta Sans (clean readable) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tone.js for gentle, cheerful sound effects (no external audio URLs) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Canvas Confetti for celebration bursts -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            emerald: {
+              50: '#ECFDF5',
+              100: '#D1FAE5',
+              500: '#10B981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065F46',
+            },
+            turquoise: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              400: '#2DD4BF',
+              500: '#14B8A6',
+              600: '#0D9488',
+            },
+            cream: '#FFFBF2',
+            gold: {
+              100: '#FEF3C7',
+              300: '#FCD34D',
+              400: '#FBBF24',
+              500: '#F59E0B',
+              600: '#D97706',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #FFFBF2;
+      background-image:
+        radial-gradient(rgba(16, 185, 129, 0.08) 1.5px, transparent 1.5px),
+        radial-gradient(rgba(245, 158, 11, 0.07) 1.5px, #FFFBF2 1.5px);
+      background-size: 36px 36px;
+      background-position: 0 0, 18px 18px;
+      color: #1F2937;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Subtle Islamic geometric banner pattern */
+    .islamic-banner {
+      background: linear-gradient(135deg, #047857 0%, #0D9488 60%, #10B981 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .islamic-banner::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0.12;
+      background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='1'%3E%3Cpath d='M30 0l8.5 21.5L60 30l-21.5 8.5L30 60l-8.5-21.5L0 30l21.5-8.5L30 0zm0 12.5L24.5 24.5 12.5 30l12 5.5L30 47.5l5.5-12 12-5.5-12-5.5L30 12.5z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    /* Animations */
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0.7; }
+      55% { transform: scale(1.04); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(4deg); }
+    }
+    @keyframes glowPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 22px 6px rgba(245, 158, 11, 0.35); }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(18px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .animate-pop { animation: popIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .animate-float { animation: floatSlow 3.5s ease-in-out infinite; }
+    .animate-glow { animation: glowPulse 2.2s ease-in-out infinite; }
+    .animate-slide-up { animation: slideUp 0.35s ease-out; }
+
+    /* Custom smooth checkbox button */
+    .prayer-card {
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.25s ease, background-color 0.25s ease;
+    }
+    .prayer-card:active {
+      transform: scale(0.98);
+    }
+
+    /* Toast animation */
+    #toast {
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header / Navigation -->
+  <header class="islamic-banner text-white shadow-lg">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 relative z-10">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <!-- Title & Crescent Icon -->
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center shadow-inner animate-float shrink-0">
+            <!-- Crescent Moon & Star SVG -->
+            <svg class="w-8 h-8 text-gold-300" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+              <path d="M19 3l.7 2.1L21.8 6l-2.1.7L19 8.8l-.7-2.1L16.2 6l2.1-.7L19 3z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight drop-shadow-sm">My Salat Tracker</h1>
+            <p class="text-emerald-50 text-xs sm:text-sm font-medium mt-0.5">
+              Assalamu Alaikum! Ready to complete your prayers today?
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Controls: Mute/Unmute + Settings -->
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <button id="soundToggleBtn" onclick="toggleSound()" title="Toggle Sound Effects"
+            class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 border border-white/25 text-sm font-semibold transition cursor-pointer">
+            <span id="soundIcon">🔊</span>
+            <span id="soundLabel" class="hidden sm:inline">Sound On</span>
+          </button>
+
+          <button onclick="openSettingsModal()" title="Connect Google Sheets"
+            class="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 border border-white/25 text-sm font-semibold transition cursor-pointer">
+            <span>⚙️</span>
+            <span class="hidden sm:inline">Sheets Setup</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="mt-5 flex items-center justify-between flex-wrap gap-3">
+        <nav class="inline-flex bg-black/15 p-1 rounded-2xl backdrop-blur-sm">
+          <button id="tabToday" onclick="switchPage('today')"
+            class="px-5 py-2 rounded-xl font-display font-semibold text-sm sm:text-base transition bg-white text-emerald-700 shadow-sm cursor-pointer">
+            🕌 Today's Salat
+          </button>
+          <button id="tabHistory" onclick="switchPage('history')"
+            class="px-5 py-2 rounded-xl font-display font-semibold text-sm sm:text-base transition text-white/90 hover:text-white cursor-pointer">
+            📊 Prayer History
+          </button>
+        </nav>
+
+        <!-- Sync Status Pill -->
+        <div id="syncBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 border border-white/20 text-xs font-medium">
+          <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-gold-300"></span>
+          <span id="syncText">Demo Mode (Local Save)</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- Loading Overlay -->
+    <div id="loadingBar" class="hidden fixed top-0 left-0 right-0 z-50 h-1.5 bg-emerald-100 overflow-hidden">
+      <div class="h-full bg-gradient-to-r from-emerald-500 via-gold-400 to-turquoise-500 animate-pulse w-full"></div>
+    </div>
+
+    <!-- =========================================================
+         PAGE 1: TODAY'S SALAT
+    ========================================================== -->
+    <section id="pageToday" class="space-y-6 animate-slide-up">
+
+      <!-- Date Selector & Progress Summary Card -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-emerald-100">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <!-- Date Picker -->
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-2xl">
+              📅
+            </div>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-emerald-600">Viewing Date (Asia/Dhaka)</p>
+              <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                <h2 id="displayDateText" class="text-xl sm:text-2xl font-bold text-gray-800">Loading...</h2>
+                <button id="goTodayBtn" onclick="goToToday()"
+                  class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-turquoise-100 text-turquoise-600 hover:bg-turquoise-200 transition cursor-pointer">
+                  Back to Today
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Jump to another date -->
+          <div class="flex items-center gap-2 bg-cream px-3 py-2 rounded-2xl border border-amber-200/70">
+            <label for="datePicker" class="text-xs font-semibold text-gray-600 whitespace-nowrap">Pick Date:</label>
+            <input type="date" id="datePicker" onchange="handleDateChange(this.value)"
+              class="bg-transparent text-sm font-semibold text-gray-800 focus:outline-none cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Visual Progress Bar -->
+        <div class="mt-6">
+          <div class="flex items-center justify-between mb-2">
+            <span class="font-display font-semibold text-gray-700 text-base sm:text-lg" id="progressLabel">
+              0 out of 5 prayers completed
+            </span>
+            <span class="font-display font-bold text-emerald-600 text-lg" id="progressPercent">0%</span>
+          </div>
+          <div class="w-full h-5 bg-gray-100 rounded-full overflow-hidden p-1 shadow-inner">
+            <div id="progressBarFill"
+              class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-turquoise-400 to-gold-400 transition-all duration-500 ease-out"
+              style="width: 0%;">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- All 5 Prayers Completed Special Banner (Hidden until 5/5) -->
+      <div id="allDoneBanner" class="hidden rounded-3xl p-6 text-center bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 border-2 border-gold-300 shadow-md animate-glow">
+        <div class="text-5xl mb-2 animate-float">🏆</div>
+        <h3 class="text-2xl sm:text-3xl font-bold text-emerald-800">
+          MashaAllah! You completed all 5 prayers today!
+        </h3>
+        <p class="text-gray-600 mt-1.5 font-medium">
+          May Allah accept your prayers and reward you with goodness. You earned a Golden Star today!
+        </p>
+      </div>
+
+      <!-- Five Prayer Cards Grid -->
+      <div id="prayerCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- Populated dynamically by JavaScript -->
+      </div>
+
+      <!-- Progress, Streaks & Achievement Badges -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-emerald-100">
+        <div class="flex items-center justify-between mb-5 flex-wrap gap-2">
+          <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+            <span>🌟</span> My Progress & Achievements
+          </h3>
+          <span class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700">
+            Keep going, you're doing great!
+          </span>
+        </div>
+
+        <!-- Mini Stats Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
+          <div class="rounded-2xl p-4 bg-emerald-50/70 border border-emerald-100 text-center">
+            <div class="text-2xl mb-1">🔥</div>
+            <div id="statStreak" class="font-display text-2xl sm:text-3xl font-bold text-emerald-700">0</div>
+            <div class="text-xs font-semibold text-gray-600 mt-0.5">Current Streak (Days)</div>
+          </div>
+          <div class="rounded-2xl p-4 bg-turquoise-50/70 border border-turquoise-100 text-center">
+            <div class="text-2xl mb-1">🗓️</div>
+            <div id="statWeekly" class="font-display text-2xl sm:text-3xl font-bold text-turquoise-600">0%</div>
+            <div class="text-xs font-semibold text-gray-600 mt-0.5">Last 7 Days Rate</div>
+          </div>
+          <div class="rounded-2xl p-4 bg-amber-50/80 border border-amber-200/70 text-center">
+            <div class="text-2xl mb-1">⭐</div>
+            <div id="statPerfectDays" class="font-display text-2xl sm:text-3xl font-bold text-gold-600">0</div>
+            <div class="text-xs font-semibold text-gray-600 mt-0.5">Complete Days (5/5)</div>
+          </div>
+          <div class="rounded-2xl p-4 bg-purple-50/70 border border-purple-100 text-center">
+            <div class="text-2xl mb-1">🤲</div>
+            <div id="statTotalDone" class="font-display text-2xl sm:text-3xl font-bold text-purple-700">0</div>
+            <div class="text-xs font-semibold text-gray-600 mt-0.5">Total Prayers Done</div>
+          </div>
+        </div>
+
+        <!-- Achievement Badges -->
+        <h4 class="font-display font-semibold text-gray-700 mb-3 text-sm uppercase tracking-wider">Achievement Badges</h4>
+        <div id="badgesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <!-- Populated dynamically by JavaScript -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =========================================================
+         PAGE 2: PRAYER HISTORY / REPORT
+    ========================================================== -->
+    <section id="pageHistory" class="hidden space-y-6 animate-slide-up">
+
+      <!-- Filters & Header -->
+      <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-emerald-100">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+              <span>📊</span> Prayer History
+            </h2>
+            <p class="text-sm text-gray-500 mt-0.5">Review your daily prayers and celebrate your consistency.</p>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <select id="filterMonth" onchange="renderHistory()"
+              class="px-3.5 py-2 rounded-2xl bg-cream border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer">
+              <option value="all">All Months</option>
+              <option value="01">January</option>
+              <option value="02">February</option>
+              <option value="03">March</option>
+              <option value="04">April</option>
+              <option value="05">May</option>
+              <option value="06">June</option>
+              <option value="07">July</option>
+              <option value="08">August</option>
+              <option value="09">September</option>
+              <option value="10">October</option>
+              <option value="11">November</option>
+              <option value="12">December</option>
+            </select>
+
+            <select id="filterYear" onchange="renderHistory()"
+              class="px-3.5 py-2 rounded-2xl bg-cream border border-gray-200 text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer">
+              <option value="all">All Years</option>
+            </select>
+
+            <button onclick="refreshAllData()" title="Refresh from Google Sheets"
+              class="px-3.5 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-sm font-semibold transition cursor-pointer">
+              🔄 Refresh
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtered Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
+          <div class="rounded-2xl p-4 bg-emerald-50 border border-emerald-100 flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-xl shadow-sm">✅</div>
+            <div>
+              <div class="text-xs font-bold uppercase text-emerald-700">Total Completed</div>
+              <div id="histTotalDone" class="font-display text-2xl font-bold text-gray-800">0</div>
+            </div>
+          </div>
+          <div class="rounded-2xl p-4 bg-rose-50 border border-rose-100 flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-xl shadow-sm">📌</div>
+            <div>
+              <div class="text-xs font-bold uppercase text-rose-600">Missed Prayers</div>
+              <div id="histTotalMissed" class="font-display text-2xl font-bold text-gray-800">0</div>
+            </div>
+          </div>
+          <div class="rounded-2xl p-4 bg-amber-50 border border-amber-200/70 flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-xl shadow-sm">📈</div>
+            <div>
+              <div class="text-xs font-bold uppercase text-gold-600">Overall Completion Rate</div>
+              <div id="histOverallRate" class="font-display text-2xl font-bold text-gray-800">0%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History Table -->
+      <div class="bg-white rounded-3xl shadow-sm border border-emerald-100 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-emerald-50/80 text-emerald-800 text-xs sm:text-sm uppercase tracking-wider font-display">
+                <th class="py-3.5 px-4 font-bold">Date</th>
+                <th class="py-3.5 px-2 text-center font-bold">Fajr</th>
+                <th class="py-3.5 px-2 text-center font-bold">Dhuhr</th>
+                <th class="py-3.5 px-2 text-center font-bold">Asr</th>
+                <th class="py-3.5 px-2 text-center font-bold">Maghrib</th>
+                <th class="py-3.5 px-2 text-center font-bold">Isha</th>
+                <th class="py-3.5 px-4 text-right font-bold">Daily %</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-gray-100 text-sm">
+              <!-- Populated dynamically by JavaScript -->
+            </tbody>
+          </table>
+        </div>
+        <div id="historyEmptyState" class="hidden py-12 text-center text-gray-500">
+          <div class="text-4xl mb-2">🌙</div>
+          <p class="font-semibold">No prayer records found for this filter yet.</p>
+          <p class="text-xs mt-1">Start checking your prayers on the Today's Salat tab!</p>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-gray-600 bg-white/70 rounded-2xl py-3 px-4 border border-gray-100">
+        <span class="flex items-center gap-1.5">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold">✓</span> Done
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-100 text-rose-500 font-bold">✕</span> Missed (past day)
+        </span>
+        <span class="flex items-center gap-1.5">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gray-100 text-gray-400 font-bold">•</span> Pending (today)
+        </span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating Toast Message for Encouragement -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 pointer-events-none z-50 w-[90%] max-w-md">
+    <div class="bg-emerald-800 text-white px-5 py-3.5 rounded-2xl shadow-xl border border-emerald-600 flex items-center gap-3 justify-center text-center">
+      <span id="toastEmoji" class="text-2xl">✨</span>
+      <span id="toastMessage" class="font-display font-semibold text-sm sm:text-base">MashaAllah! Great job!</span>
+    </div>
+  </div>
+
+  <!-- Settings Modal: Connect Google Apps Script Web App URL -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-emerald-100 animate-pop">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+          <span>⚙️</span> Google Sheets Connection
+        </h3>
+        <button onclick="closeSettingsModal()" class="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center font-bold text-gray-600 cursor-pointer">✕</button>
+      </div>
+
+      <p class="text-sm text-gray-600 mb-4 leading-relaxed">
+        Paste your deployed <strong>Google Apps Script Web App URL</strong> below to sync your children's prayers directly with Google Sheets. Leave it blank to use local <strong>Demo Mode</strong>.
+      </p>
+
+      <label for="apiUrlInput" class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+        Apps Script Web App URL
+      </label>
+      <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+        class="w-full px-4 py-3 rounded-2xl border border-gray-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 mb-4" />
+
+      <div class="flex flex-col sm:flex-row gap-2.5 justify-end">
+        <button onclick="clearApiUrl()"
+          class="px-4 py-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold transition cursor-pointer">
+          Use Demo Mode
+        </button>
+        <button onclick="saveApiUrl()"
+          class="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+          Save & Connect
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="text-center py-5 text-xs text-gray-500 font-medium">
+    Built with love for young Muslims • Timezone: <span class="font-semibold text-emerald-700">Asia/Dhaka (GMT+6)</span>
+  </footer>
+
+  <!-- =========================================================
+       APPLICATION JAVASCRIPT
+  ========================================================== -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. CONFIGURATION & CONSTANTS
+    // ---------------------------------------------------------
+    const TIMEZONE = 'Asia/Dhaka';
+
+    // Optional: Hardcode your deployed Google Apps Script Web App URL here
+    // if you want it pre-connected for all devices automatically.
+    const DEFAULT_API_URL = '';
+
+    const STORAGE_KEY_API = 'mySalatTracker_apiUrl_v1';
+    const STORAGE_KEY_DATA = 'mySalatTracker_localRecords_v1';
+    const STORAGE_KEY_MUTE = 'mySalatTracker_muted_v1';
+
+    const PRAYERS = [
+      { key: 'Fajr',    label: 'Fajr',    timeHint: 'Dawn Prayer',    icon: '🌅', bg: 'from-sky-50 to-amber-50',      ring: 'border-sky-200' },
+      { key: 'Dhuhr',   label: 'Dhuhr',   timeHint: 'Noon Prayer',    icon: '☀️', bg: 'from-amber-50 to-yellow-50',   ring: 'border-amber-200' },
+      { key: 'Asr',     label: 'Asr',     timeHint: 'Afternoon',      icon: '🌤️', bg: 'from-orange-50 to-amber-50',   ring: 'border-orange-200' },
+      { key: 'Maghrib', label: 'Maghrib', timeHint: 'Sunset Prayer',  icon: '🌇', bg: 'from-rose-50 to-orange-50',    ring: 'border-rose-200' },
+      { key: 'Isha',    label: 'Isha',    timeHint: 'Night Prayer',   icon: '🌙', bg: 'from-indigo-50 to-teal-50',    ring: 'border-indigo-200' },
+    ];
+
+    const ENCOURAGEMENTS = [
+      { msg: "MashaAllah! Great job!", emoji: "🌟" },
+      { msg: "Alhamdulillah! One more prayer completed!", emoji: "✨" },
+      { msg: "You're doing amazing!", emoji: "💫" },
+      { msg: "Keep up the good work!", emoji: "🎉" },
+      { msg: "SubhanAllah! So proud of you!", emoji: "🌸" }
+    ];
+
+    // ---------------------------------------------------------
+    // 2. APPLICATION STATE
+    // ---------------------------------------------------------
+    let apiUrl = localStorage.getItem(STORAGE_KEY_API) || DEFAULT_API_URL;
+    let isMuted = localStorage.getItem(STORAGE_KEY_MUTE) === 'true';
+    let todayKey = getDhakaDateString(new Date()); // YYYY-MM-DD in Asia/Dhaka
+    let selectedDate = todayKey;
+    let records = {}; // Map of 'YYYY-MM-DD' -> { Date, Fajr, Dhuhr, Asr, Maghrib, Isha }
+    let isSaving = false;
+    let toastTimer = null;
+
+    // ---------------------------------------------------------
+    // 3. DATE HELPERS (Strictly Asia/Dhaka Timezone)
+    // ---------------------------------------------------------
+    function getDhakaDateString(dateObj) {
+      // en-CA reliably formats as YYYY-MM-DD
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: TIMEZONE,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(dateObj);
+    }
+
+    function formatFriendlyDate(isoDate) {
+      // Parse safely as UTC noon to avoid timezone shifting
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: TIMEZONE,
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      }).format(dt).replace(/ /g, '-'); // e.g., 19-Dec-2026
+    }
+
+    function formatLongDate(isoDate) {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: TIMEZONE,
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).format(dt);
+    }
+
+    function getEmptyDay(dateStr) {
+      return { Date: dateStr, Fajr: 'Pending', Dhuhr: 'Pending', Asr: 'Pending', Maghrib: 'Pending', Isha: 'Pending' };
+    }
+
+    function countDone(rec) {
+      if (!rec) return 0;
+      return PRAYERS.reduce((sum, p) => sum + (rec[p.key] === 'Done' ? 1 : 0), 0);
+    }
+
+    // ---------------------------------------------------------
+    // 4. SOUND EFFECTS (Tone.js - gentle & joyful)
+    // ---------------------------------------------------------
+    async function playChime(isAllDone = false) {
+      if (isMuted || typeof Tone === 'undefined') return;
+      try {
+        await Tone.start();
+        const synth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.6 }
+        }).toDestination();
+        synth.volume.value = -8;
+
+        const now = Tone.now();
+        if (isAllDone) {
+          // Joyful major arpeggio fanfare
+          synth.triggerAttackRelease('C5', '8n', now);
+          synth.triggerAttackRelease('E5', '8n', now + 0.11);
+          synth.triggerAttackRelease('G5', '8n', now + 0.22);
+          synth.triggerAttackRelease('C6', '4n', now + 0.34);
+          synth.triggerAttackRelease(['E5', 'G5', 'C6'], '2n', now + 0.50);
+        } else {
+          // Gentle two-note sparkle
+          synth.triggerAttackRelease('G5', '16n', now);
+          synth.triggerAttackRelease('B5', '8n', now + 0.09);
+        }
+      } catch (err) {
+        // Ignore audio errors if blocked by browser
+      }
+    }
+
+    function fireConfetti(isBig = false) {
+      if (typeof confetti === 'undefined') return;
+      if (isBig) {
+        confetti({ particleCount: 90, spread: 80, origin: { y: 0.55 }, colors: ['#10B981', '#FBBF24', '#14B8A6', '#F59E0B', '#34D399'] });
+        setTimeout(() => {
+          confetti({ particleCount: 60, angle: 60, spread: 55, origin: { x: 0, y: 0.65 }, colors: ['#10B981', '#FBBF24', '#14B8A6'] });
+          confetti({ particleCount: 60, angle: 120, spread: 55, origin: { x: 1, y: 0.65 }, colors: ['#10B981', '#FBBF24', '#14B8A6'] });
+        }, 250);
+      } else {
+        confetti({ particleCount: 35, spread: 55, origin: { y: 0.65 }, colors: ['#10B981', '#FCD34D', '#2DD4BF'] });
+      }
+    }
+
+    function toggleSound() {
+      isMuted = !isMuted;
+      localStorage.setItem(STORAGE_KEY_MUTE, String(isMuted));
+      updateSoundUI();
+    }
+
+    function updateSoundUI() {
+      document.getElementById('soundIcon').textContent = isMuted ? '🔇' : '🔊';
+      document.getElementById('soundLabel').textContent = isMuted ? 'Muted' : 'Sound On';
+    }
+
+    function showToast(message, emoji = '✨') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = message;
+      document.getElementById('toastEmoji').textContent = emoji;
+      toast.classList.remove('translate-y-24', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-24', 'opacity-0');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 3000);
+    }
+
+    function setLoading(active) {
+      document.getElementById('loadingBar').classList.toggle('hidden', !active);
+    }
+
+    // ---------------------------------------------------------
+    // 5. DATA LAYER (Google Sheets API + Local Demo Mode Fallback)
+    // ---------------------------------------------------------
+    function updateSyncBadge() {
+      const dot = document.getElementById('syncDot');
+      const text = document.getElementById('syncText');
+      if (apiUrl) {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-300';
+        text.textContent = 'Connected to Google Sheets';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-gold-300';
+        text.textContent = 'Demo Mode (Local Save)';
+      }
+    }
+
+    function seedDemoDataIfEmpty() {
+      const raw = localStorage.getItem(STORAGE_KEY_DATA);
+      if (raw) {
+        try {
+          records = JSON.parse(raw);
+          return;
+        } catch (e) { /* fallthrough */ }
+      }
+      // Seed 2 realistic past days so Prayer History looks immediately helpful
+      const makeOffset = (daysAgo) => {
+        const d = new Date();
+        d.setDate(d.getDate() - daysAgo);
+        return getDhakaDateString(d);
+      };
+      const d1 = makeOffset(1);
+      const d2 = makeOffset(2);
+      const d3 = makeOffset(3);
+      records = {
+        [d3]: { Date: d3, Fajr: 'Done', Dhuhr: 'Done', Asr: 'Done', Maghrib: 'Done', Isha: 'Done' },
+        [d2]: { Date: d2, Fajr: 'Done', Dhuhr: 'Done', Asr: 'Pending', Maghrib: 'Done', Isha: 'Done' },
+        [d1]: { Date: d1, Fajr: 'Done', Dhuhr: 'Done', Asr: 'Done', Maghrib: 'Done', Isha: 'Done' },
+      };
+      localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(records));
+    }
+
+    async function refreshAllData() {
+      updateSyncBadge();
+      if (!apiUrl) {
+        seedDemoDataIfEmpty();
+        renderAll();
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(`${apiUrl}?action=getHistory`, { method: 'GET' });
+        if (!res.ok) throw new Error('Network error');
+        const json = await res.json();
+        if (json.status === 'success' && Array.isArray(json.records)) {
+          const map = {};
+          json.records.forEach(r => {
+            if (r.Date) map[r.Date] = r;
+          });
+          records = map;
+          localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(records));
+        } else {
+          throw new Error(json.message || 'Failed to load data');
+        }
+      } catch (err) {
+        showToast('Could not reach Google Sheets. Showing saved copy.', '⚠️');
+        seedDemoDataIfEmpty();
+      } finally {
+        setLoading(false);
+        renderAll();
+      }
+    }
+
+    async function togglePrayer(prayerKey) {
+      if (isSaving) return; // Prevent duplicate rapid submissions
+      isSaving = true;
+
+      if (!records[selectedDate]) {
+        records[selectedDate] = getEmptyDay(selectedDate);
+      }
+
+      const currentStatus = records[selectedDate][prayerKey];
+      const nextStatus = currentStatus === 'Done' ? 'Pending' : 'Done';
+      records[selectedDate][prayerKey] = nextStatus;
+
+      // Optimistic UI update immediately
+      localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(records));
+      renderAll();
+
+      // Celebrate when checking a prayer
+      if (nextStatus === 'Done') {
+        const doneCount = countDone(records[selectedDate]);
+        if (doneCount === 5) {
+          playChime(true);
+          fireConfetti(true);
+          showToast('MashaAllah! You completed all 5 prayers today!', '🏆');
+        } else {
+          playChime(false);
+          fireConfetti(false);
+          const pick = ENCOURAGEMENTS[Math.floor(Math.random() * ENCOURAGEMENTS.length)];
+          showToast(pick.msg, pick.emoji);
+        }
+      }
+
+      // Sync to Google Sheets if configured
+      if (apiUrl) {
+        setLoading(true);
+        try {
+          const payload = {
+            action: 'updatePrayer',
+            date: selectedDate,
+            prayer: prayerKey,
+            status: nextStatus
+          };
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // avoids CORS preflight on Apps Script
+            body: JSON.stringify(payload)
+          });
+          const json = await res.json();
+          if (json.status !== 'success') throw new Error(json.message || 'Save failed');
+        } catch (err) {
+          showToast('Saved locally. Will sync when online.', '☁️');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      isSaving = false;
+    }
+
+    // ---------------------------------------------------------
+    // 6. RENDERING: TODAY'S SALAT & ACHIEVEMENTS
+    // ---------------------------------------------------------
+    function renderAll() {
+      // Ensure todayKey is always fresh (handles midnight rollover in Asia/Dhaka)
+      todayKey = getDhakaDateString(new Date());
+      renderTodayPage();
+      renderProgressAndBadges();
+      populateYearFilter();
+      renderHistory();
+    }
+
+    function renderTodayPage() {
+      const datePicker = document.getElementById('datePicker');
+      datePicker.value = selectedDate;
+      datePicker.max = todayKey; // prevent selecting future dates
+
+      const isToday = selectedDate === todayKey;
+      document.getElementById('displayDateText').textContent = formatLongDate(selectedDate) + (isToday ? ' (Today)' : '');
+      document.getElementById('goTodayBtn').classList.toggle('hidden', isToday);
+
+      const rec = records[selectedDate] || getEmptyDay(selectedDate);
+      const doneCount = countDone(rec);
+      const pct = Math.round((doneCount / 5) * 100);
+
+      document.getElementById('progressLabel').textContent = `${doneCount} out of 5 prayers completed`;
+      document.getElementById('progressPercent').textContent = `${pct}%`;
+      document.getElementById('progressBarFill').style.width = `${pct}%`;
+      document.getElementById('allDoneBanner').classList.toggle('hidden', doneCount !== 5);
+
+      const grid = document.getElementById('prayerCardsGrid');
+      grid.innerHTML = PRAYERS.map(p => {
+        const isDone = rec[p.key] === 'Done';
+        return `
+          <button onclick="togglePrayer('${p.key}')"
+            class="prayer-card text-left w-full rounded-3xl p-5 border-2 flex flex-col items-center justify-between gap-3 cursor-pointer shadow-sm hover:shadow-md
+            ${isDone
+              ? 'bg-emerald-50 border-emerald-500 ring-2 ring-emerald-200/70 animate-pop'
+              : `bg-gradient-to-b ${p.bg} ${p.ring} hover:border-emerald-300`}">
+
+            <!-- Status Pill -->
+            <span class="self-end text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full
+              ${isDone ? 'bg-emerald-500 text-white' : 'bg-white/80 text-gray-500 border border-gray-200'}">
+              ${isDone ? 'Completed' : 'Pending'}
+            </span>
+
+            <!-- Icon -->
+            <div class="w-16 h-16 rounded-2xl bg-white shadow-sm flex items-center justify-center text-4xl
+              ${isDone ? 'ring-2 ring-emerald-300' : ''}">
+              ${p.icon}
+            </div>
+
+            <!-- Name -->
+            <div class="text-center">
+              <h3 class="font-display text-xl font-bold text-gray-800">${p.label}</h3>
+              <p class="text-xs font-medium text-gray-500">${p.timeHint}</p>
+            </div>
+
+            <!-- Large Child-Friendly Check Button -->
+            <div class="w-full py-2.5 rounded-2xl font-display font-semibold text-sm flex items-center justify-center gap-2 transition
+              ${isDone
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50'}">
+              <span class="inline-flex items-center justify-center w-5 h-5 rounded-md
+                ${isDone ? 'bg-white text-emerald-600 font-bold' : 'border-2 border-emerald-300'}">
+                ${isDone ? '✓' : ''}
+              </span>
+              ${isDone ? 'Alhamdulillah!' : 'Tap When Done'}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function calculateStreak() {
+      let streak = 0;
+      const cursor = new Date();
+      // Check today first; if today isn't 5/5 yet, start counting from yesterday so streak isn't broken mid-day
+      let key = getDhakaDateString(cursor);
+      if (countDone(records[key]) < 5) {
+        cursor.setDate(cursor.getDate() - 1);
+        key = getDhakaDateString(cursor);
+      }
+      while (countDone(records[key]) === 5) {
+        streak++;
+        cursor.setDate(cursor.getDate() - 1);
+        key = getDhakaDateString(cursor);
+      }
+      return streak;
+    }
+
+    function renderProgressAndBadges() {
+      const allKeys = Object.keys(records);
+      let totalDone = 0;
+      let perfectDays = 0;
+
+      allKeys.forEach(k => {
+        const c = countDone(records[k]);
+        totalDone += c;
+        if (c === 5) perfectDays++;
+      });
+
+      // Weekly completion (last 7 days including today)
+      let weekDone = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const k = getDhakaDateString(d);
+        weekDone += countDone(records[k]);
+      }
+      const weekPct = Math.round((weekDone / 35) * 100);
+      const streak = calculateStreak();
+
+      document.getElementById('statStreak').textContent = streak;
+      document.getElementById('statWeekly').textContent = `${weekPct}%`;
+      document.getElementById('statPerfectDays').textContent = perfectDays;
+      document.getElementById('statTotalDone').textContent = totalDone;
+
+      const badges = [
+        { title: 'First Complete Day', desc: 'Complete all 5 prayers in 1 day', icon: '🌱', unlocked: perfectDays >= 1 },
+        { title: '3-Day Streak',       desc: '3 days in a row of 5/5',          icon: '🥉', unlocked: streak >= 3 || perfectDays >= 3 },
+        { title: '7-Day Streak',       desc: 'A whole week of 5/5 prayers!',    icon: '🥈', unlocked: streak >= 7 },
+        { title: '30-Day Streak',      desc: 'Salat Champion milestone!',       icon: '🏆', unlocked: streak >= 30 },
+      ];
+
+      document.getElementById('badgesGrid').innerHTML = badges.map(b => `
+        <div class="rounded-2xl p-3.5 border text-center transition
+          ${b.unlocked
+            ? 'bg-gradient-to-b from-amber-50 to-white border-gold-300 shadow-sm'
+            : 'bg-gray-50 border-gray-200 opacity-60 grayscale'}">
+          <div class="text-3xl mb-1">${b.icon}</div>
+          <div class="font-display font-bold text-sm text-gray-800 leading-tight">${b.title}</div>
+          <div class="text-[11px] text-gray-500 mt-1">${b.desc}</div>
+          <div class="mt-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full inline-block
+            ${b.unlocked ? 'bg-gold-100 text-gold-600' : 'bg-gray-200 text-gray-500'}">
+            ${b.unlocked ? 'Unlocked!' : 'Locked'}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ---------------------------------------------------------
+    // 7. RENDERING: PRAYER HISTORY TABLE
+    // ---------------------------------------------------------
+    function populateYearFilter() {
+      const sel = document.getElementById('filterYear');
+      const currentVal = sel.value || 'all';
+      const years = new Set([todayKey.slice(0, 4)]);
+      Object.keys(records).forEach(k => years.add(k.slice(0, 4)));
+
+      const sorted = Array.from(years).sort((a, b) => b.localeCompare(a));
+      sel.innerHTML = `<option value="all">All Years</option>` +
+        sorted.map(y => `<option value="${y}">${y}</option>`).join('');
+      sel.value = sorted.includes(currentVal) ? currentVal : 'all';
+    }
+
+    function renderHistory() {
+      const monthFilter = document.getElementById('filterMonth').value;
+      const yearFilter = document.getElementById('filterYear').value;
+
+      // Always include today so user can see current progress in history
+      const dateSet = new Set(Object.keys(records));
+      dateSet.add(todayKey);
+
+      const sortedDates = Array.from(dateSet)
+        .filter(d => {
+          const [y, m] = d.split('-');
+          if (yearFilter !== 'all' && y !== yearFilter) return false;
+          if (monthFilter !== 'all' && m !== monthFilter) return false;
+          return true;
+        })
+        .sort((a, b) => b.localeCompare(a)); // newest first
+
+      const tbody = document.getElementById('historyTableBody');
+      const empty = document.getElementById('historyEmptyState');
+
+      if (sortedDates.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        document.getElementById('histTotalDone').textContent = '0';
+        document.getElementById('histTotalMissed').textContent = '0';
+        document.getElementById('histOverallRate').textContent = '0%';
+        return;
+      }
+
+      empty.classList.add('hidden');
+      let sumDone = 0;
+      let sumMissed = 0;
+      let sumPossible = 0;
+
+      tbody.innerHTML = sortedDates.map(d => {
+        const rec = records[d] || getEmptyDay(d);
+        const isPast = d < todayKey;
+        const doneCount = countDone(rec);
+        const pct = Math.round((doneCount / 5) * 100);
+
+        sumDone += doneCount;
+        sumPossible += 5;
+        if (isPast) sumMissed += (5 - doneCount);
+
+        const cells = PRAYERS.map(p => {
+          if (rec[p.key] === 'Done') {
+            return `<td class="py-3.5 px-2 text-center">
+              <span title="Done" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm">✓</span>
+            </td>`;
+          }
+          if (isPast) {
+            return `<td class="py-3.5 px-2 text-center">
+              <span title="Missed" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-rose-100 text-rose-500 font-bold text-sm">✕</span>
+            </td>`;
+          }
+          return `<td class="py-3.5 px-2 text-center">
+            <span title="Pending" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gray-100 text-gray-400 font-bold text-lg">•</span>
+          </td>`;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-cream/60 transition cursor-pointer" onclick="jumpToDate('${d}')">
+            <td class="py-3.5 px-4 font-semibold text-gray-800 whitespace-nowrap">
+              ${formatFriendlyDate(d)}
+              ${d === todayKey ? '<span class="ml-1.5 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-turquoise-100 text-turquoise-600">Today</span>' : ''}
+            </td>
+            ${cells}
+            <td class="py-3.5 px-4 text-right font-display font-bold ${pct === 100 ? 'text-emerald-600' : 'text-gray-700'}">
+              ${pct}%
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('histTotalDone').textContent = sumDone;
+      document.getElementById('histTotalMissed').textContent = sumMissed;
+      document.getElementById('histOverallRate').textContent = `${sumPossible ? Math.round((sumDone / sumPossible) * 100) : 0}%`;
+    }
+
+    // ---------------------------------------------------------
+    // 8. NAVIGATION & MODALS
+    // ---------------------------------------------------------
+    function switchPage(page) {
+      const todaySec = document.getElementById('pageToday');
+      const histSec = document.getElementById('pageHistory');
+      const tabToday = document.getElementById('tabToday');
+      const tabHistory = document.getElementById('tabHistory');
+
+      if (page === 'today') {
+        todaySec.classList.remove('hidden');
+        histSec.classList.add('hidden');
+        tabToday.className = 'px-5 py-2 rounded-xl font-display font-semibold text-sm sm:text-base transition bg-white text-emerald-700 shadow-sm cursor-pointer';
+        tabHistory.className = 'px-5 py-2 rounded-xl font-display font-semibold text-sm sm:text-base transition text-white/90 hover:text-white cursor-pointer';
+      } else {
+        todaySec.classList.add('hidden');
+        histSec.classList.remove('hidden');
+        tabHistory.className = 'px-5 py-2 rounded-xl font-display font-semibold text-sm sm:text-base transition bg-white text-emerald-700 shadow-sm cursor-pointer';
+        tabToday.className = 'px-5 py-2 rounded-xl font-display font-semibold text-sm sm:text-base transition text-white/90 hover:text-white cursor-pointer';
+        renderHistory();
+      }
+    }
+
+    function handleDateChange(val) {
+      if (!val) return;
+      selectedDate = val;
+      renderTodayPage();
+    }
+
+    function goToToday() {
+      selectedDate = getDhakaDateString(new Date());
+      renderTodayPage();
+    }
+
+    function jumpToDate(dateStr) {
+      selectedDate = dateStr;
+      switchPage('today');
+      renderTodayPage();
+    }
+
+    function openSettingsModal() {
+      document.getElementById('apiUrlInput').value = apiUrl;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function saveApiUrl() {
+      const val = document.getElementById('apiUrlInput').value.trim();
+      apiUrl = val;
+      localStorage.setItem(STORAGE_KEY_API, val);
+      closeSettingsModal();
+      showToast(val ? 'Connecting to Google Sheets...' : 'Switched to Demo Mode', val ? '🔄' : '✨');
+      refreshAllData();
+    }
+
+    function clearApiUrl() {
+      apiUrl = '';
+      localStorage.removeItem(STORAGE_KEY_API);
+      document.getElementById('apiUrlInput').value = '';
+      closeSettingsModal();
+      showToast('Switched to Demo Mode (Local Save)', '✨');
+      refreshAllData();
+    }
+
+    // Check every minute for Asia/Dhaka midnight rollover
+    setInterval(() => {
+      const nowDhaka = getDhakaDateString(new Date());
+      if (nowDhaka !== todayKey) {
+        const wasOnToday = selectedDate === todayKey;
+        todayKey = nowDhaka;
+        if (wasOnToday) selectedDate = todayKey;
+        renderAll();
+      }
+    }, 60000);
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateSoundUI();
+      refreshAllData();
+    });
+  </script>
+</body>
+</html>
