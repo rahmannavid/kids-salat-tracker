@@ -1,75 +1,57 @@
 /**
  * ============================================================
- * My Salat Tracker - Google Apps Script Backend API
+ * My Salat Tracker - Multi-Profile Google Apps Script Backend
  * ============================================================
- * Database: Google Sheets
+ * Database: Google Sheets (2 Worksheets)
  * Timezone: Asia/Dhaka
  *
- * Columns:
- * A: Date (YYYY-MM-DD)
- * B: Fajr
- * C: Dhuhr
- * D: Asr
- * E: Maghrib
- * F: Isha
- * G: Completed Count
- * H: Completion %
+ * Worksheet 1: KidsProfiles
+ * A: ProfileID | B: ChildName | C: Avatar | D: DateOfBirth | E: Status | F: CreatedAt
+ *
+ * Worksheet 2: SalatRecords
+ * A: RecordID | B: ProfileID | C: Date | D: Fajr | E: Dhuhr | F: Asr
+ * G: Maghrib  | H: Isha      | I: CompletedCount | J: CompletionPercentage | K: UpdatedAt
  */
 
-const SHEET_NAME = 'SalatRecords';
-const TIMEZONE = 'Asia/Dhaka';
-const PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-const HEADERS = [
-  'Date',
-  'Fajr',
-  'Dhuhr',
-  'Asr',
-  'Maghrib',
-  'Isha',
-  'Completed Count',
-  'Completion %'
+const PROFILES_SHEET = 'KidsProfiles';
+const RECORDS_SHEET  = 'SalatRecords';
+const TIMEZONE       = 'Asia/Dhaka';
+const PRAYERS        = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+
+const PROFILES_HEADERS = ['ProfileID', 'ChildName', 'Avatar', 'DateOfBirth', 'Status', 'CreatedAt'];
+const RECORDS_HEADERS  = [
+  'RecordID', 'ProfileID', 'Date', 'Fajr', 'Dhuhr', 'Asr',
+  'Maghrib', 'Isha', 'CompletedCount', 'CompletionPercentage', 'UpdatedAt'
 ];
 
-// Optional: Set your Google Sheet ID here if using a standalone script.
-// If you create this script from inside your Google Sheet (Extensions > Apps Script),
-// leave this empty and it will automatically use the active spreadsheet.
+// Optional: Set your Google Sheet ID if using a standalone script.
 const SPREADSHEET_ID = '';
 
-/**
- * Get the spreadsheet and automatically initialize the SalatRecords sheet if missing.
- */
-function getOrInitSheet() {
-  const ss = SPREADSHEET_ID
+function getSpreadsheet() {
+  return SPREADSHEET_ID
     ? SpreadsheetApp.openById(SPREADSHEET_ID)
     : SpreadsheetApp.getActiveSpreadsheet();
+}
 
-  let sheet = ss.getSheetByName(SHEET_NAME);
+function getOrInitSheet(sheetName, headers) {
+  const ss = getSpreadsheet();
+  let sheet = ss.getSheetByName(sheetName);
   if (!sheet) {
-    sheet = ss.insertSheet(SHEET_NAME);
+    sheet = ss.insertSheet(sheetName);
   }
-
-  // Add headers and formatting if empty
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
-    const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
-    headerRange
+    sheet.appendRow(headers);
+    sheet.getRange(1, 1, 1, headers.length)
       .setFontWeight('bold')
       .setBackground('#047857')
       .setFontColor('#FFFFFF')
       .setHorizontalAlignment('center');
     sheet.setFrozenRows(1);
-    sheet.setColumnWidth(1, 130);
-    for (let c = 2; c <= 6; c++) sheet.setColumnWidth(c, 95);
-    sheet.setColumnWidth(7, 135);
-    sheet.setColumnWidth(8, 120);
+    headers.forEach((_, idx) => sheet.setColumnWidth(idx + 1, 125));
   }
-
   return sheet;
 }
 
-/**
- * Helper to format any date value from Sheets as YYYY-MM-DD in Asia/Dhaka.
- */
 function normalizeDate(val) {
   if (!val) return '';
   if (Object.prototype.toString.call(val) === '[object Date]') {
@@ -78,115 +60,354 @@ function normalizeDate(val) {
   return String(val).trim();
 }
 
-/**
- * Helper to return JSON response.
- */
+function nowTimestamp() {
+  return Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+}
+
+function todayDhaka() {
+  return Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd');
+}
+
 function jsonResponse(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function nextSequentialId(sheet, prefix) {
+  const lastRow = sheet.getLastRow();
+  let maxNum = 0;
+  if (lastRow > 1) {
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    ids.forEach(r => {
+      const m = String(r[0]).match(new RegExp('^' + prefix + '(\\d+)$'));
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxNum) maxNum = n;
+      }
+    });
+  }
+  return prefix + String(maxNum + 1).padStart(3, '0');
+}
+
 /**
- * GET Endpoint: Retrieve all historical records.
- * Usage: GET <WEB_APP_URL>?action=getHistory
+ * Validate that a ProfileID exists in KidsProfiles (optionally requiring Active).
  */
+function findProfileRow(profileID) {
+  const sheet = getOrInitSheet(PROFILES_SHEET, PROFILES_HEADERS);
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return null;
+
+  const rows = sheet.getRange(2, 1, lastRow - 1, PROFILES_HEADERS.length).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]).trim() === String(profileID).trim()) {
+      return {
+        rowIndex: i + 2,
+        data: {
+          ProfileID: String(rows[i][0]),
+          ChildName: String(rows[i][1]),
+          Avatar: String(rows[i][2]),
+          DateOfBirth: normalizeDate(rows[i][3]),
+          Status: String(rows[i][4] || 'Active'),
+          CreatedAt: String(rows[i][5] || '')
+        }
+      };
+    }
+  }
+  return null;
+}
+
+/* ============================================================
+ * 1-4: PROFILE MANAGEMENT FUNCTIONS
+ * ============================================================ */
+
+function getKidsProfiles(includeInactive) {
+  const sheet = getOrInitSheet(PROFILES_SHEET, PROFILES_HEADERS);
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return [];
+
+  const rows = sheet.getRange(2, 1, lastRow - 1, PROFILES_HEADERS.length).getValues();
+  return rows
+    .filter(r => r[0] && (includeInactive || String(r[4]) !== 'Inactive'))
+    .map(r => ({
+      ProfileID: String(r[0]),
+      ChildName: String(r[1]),
+      Avatar: String(r[2] || '👦'),
+      DateOfBirth: normalizeDate(r[3]),
+      Status: String(r[4] || 'Active'),
+      CreatedAt: String(r[5] || '')
+    }));
+}
+
+function addKidProfile(payload) {
+  const childName = String(payload.childName || '').trim();
+  const avatar = String(payload.avatar || '👦').trim();
+  const dob = String(payload.dateOfBirth || '').trim();
+
+  if (!childName) throw new Error('Child name is required.');
+
+  const sheet = getOrInitSheet(PROFILES_SHEET, PROFILES_HEADERS);
+  const profileID = nextSequentialId(sheet, 'KID');
+  const createdAt = nowTimestamp();
+
+  sheet.appendRow([profileID, childName, avatar, dob, 'Active', createdAt]);
+  const r = sheet.getLastRow();
+  if (dob) sheet.getRange(r, 4).setNumberFormat('@').setValue(dob);
+
+  return { ProfileID: profileID, ChildName: childName, Avatar: avatar, DateOfBirth: dob, Status: 'Active', CreatedAt: createdAt };
+}
+
+function updateKidProfile(payload) {
+  const profileID = String(payload.profileID || '').trim();
+  const found = findProfileRow(profileID);
+  if (!found) throw new Error('Profile not found.');
+
+  const sheet = getOrInitSheet(PROFILES_SHEET, PROFILES_HEADERS);
+  const childName = payload.childName !== undefined ? String(payload.childName).trim() : found.data.ChildName;
+  const avatar = payload.avatar !== undefined ? String(payload.avatar).trim() : found.data.Avatar;
+  const dob = payload.dateOfBirth !== undefined ? String(payload.dateOfBirth).trim() : found.data.DateOfBirth;
+  const status = payload.status === 'Active' || payload.status === 'Inactive' ? payload.status : found.data.Status;
+
+  if (!childName) throw new Error('Child name cannot be empty.');
+
+  sheet.getRange(found.rowIndex, 2).setValue(childName);
+  sheet.getRange(found.rowIndex, 3).setValue(avatar);
+  sheet.getRange(found.rowIndex, 4).setNumberFormat('@').setValue(dob);
+  sheet.getRange(found.rowIndex, 5).setValue(status);
+
+  return { ProfileID: profileID, ChildName: childName, Avatar: avatar, DateOfBirth: dob, Status: status, CreatedAt: found.data.CreatedAt };
+}
+
+function deactivateKidProfile(profileID) {
+  const found = findProfileRow(profileID);
+  if (!found) throw new Error('Profile not found.');
+
+  const sheet = getOrInitSheet(PROFILES_SHEET, PROFILES_HEADERS);
+  sheet.getRange(found.rowIndex, 5).setValue('Inactive');
+  return { ProfileID: found.data.ProfileID, Status: 'Inactive' };
+}
+
+/* ============================================================
+ * 5-8: SALAT RECORD & STATISTICS FUNCTIONS
+ * ============================================================ */
+
+function getSalatHistory(profileID, startDate, endDate) {
+  if (!profileID) throw new Error('ProfileID is required.');
+  const sheet = getOrInitSheet(RECORDS_SHEET, RECORDS_HEADERS);
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return [];
+
+  const rows = sheet.getRange(2, 1, lastRow - 1, RECORDS_HEADERS.length).getValues();
+  return rows
+    .filter(r => String(r[1]).trim() === String(profileID).trim() && r[2])
+    .map(r => ({
+      RecordID: String(r[0]),
+      ProfileID: String(r[1]),
+      Date: normalizeDate(r[2]),
+      Fajr: r[3] || 'Pending',
+      Dhuhr: r[4] || 'Pending',
+      Asr: r[5] || 'Pending',
+      Maghrib: r[6] || 'Pending',
+      Isha: r[7] || 'Pending',
+      CompletedCount: Number(r[8]) || 0,
+      CompletionPercentage: String(r[9] || '0%'),
+      UpdatedAt: String(r[10] || '')
+    }))
+    .filter(rec => {
+      if (startDate && rec.Date < startDate) return false;
+      if (endDate && rec.Date > endDate) return false;
+      return true;
+    })
+    .sort((a, b) => b.Date.localeCompare(a.Date));
+}
+
+function getDailySalat(profileID, dateStr) {
+  const d = dateStr || todayDhaka();
+  const list = getSalatHistory(profileID, d, d);
+  if (list.length > 0) return list[0];
+  return {
+    RecordID: '',
+    ProfileID: profileID,
+    Date: d,
+    Fajr: 'Pending',
+    Dhuhr: 'Pending',
+    Asr: 'Pending',
+    Maghrib: 'Pending',
+    Isha: 'Pending',
+    CompletedCount: 0,
+    CompletionPercentage: '0%'
+  };
+}
+
+function updateSalat(profileID, dateStr, prayerName, status) {
+  if (!profileID) throw new Error('ProfileID is required.');
+  const foundProfile = findProfileRow(profileID);
+  if (!foundProfile) throw new Error('Invalid ProfileID. Profile does not exist.');
+  if (PRAYERS.indexOf(prayerName) === -1) throw new Error('Invalid prayer name.');
+
+  const cleanStatus = status === 'Done' ? 'Done' : 'Pending';
+  const cleanDate = dateStr ? String(dateStr).trim() : todayDhaka();
+  const prayerCol = PRAYERS.indexOf(prayerName) + 4; // Col D=4 ... H=8
+
+  const sheet = getOrInitSheet(RECORDS_SHEET, RECORDS_HEADERS);
+  const lastRow = sheet.getLastRow();
+
+  let targetRow = -1;
+  if (lastRow > 1) {
+    const keys = sheet.getRange(2, 2, lastRow - 1, 2).getValues(); // ProfileID, Date
+    for (let i = 0; i < keys.length; i++) {
+      if (String(keys[i][0]).trim() === String(profileID).trim() && normalizeDate(keys[i][1]) === cleanDate) {
+        targetRow = i + 2;
+        break;
+      }
+    }
+  }
+
+  const ts = nowTimestamp();
+  if (targetRow === -1) {
+    const recId = nextSequentialId(sheet, 'REC');
+    sheet.appendRow([recId, profileID, cleanDate, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%', ts]);
+    targetRow = sheet.getLastRow();
+    sheet.getRange(targetRow, 3).setNumberFormat('@').setValue(cleanDate);
+  }
+
+  sheet.getRange(targetRow, prayerCol).setValue(cleanStatus);
+
+  const prayerVals = sheet.getRange(targetRow, 4, 1, 5).getValues()[0];
+  const completedCount = prayerVals.filter(v => v === 'Done').length;
+  const pct = Math.round((completedCount / 5) * 100) + '%';
+
+  sheet.getRange(targetRow, 9).setValue(completedCount);
+  sheet.getRange(targetRow, 10).setValue(pct);
+  sheet.getRange(targetRow, 11).setValue(ts);
+
+  return {
+    ProfileID: profileID,
+    Date: cleanDate,
+    prayer: prayerName,
+    value: cleanStatus,
+    CompletedCount: completedCount,
+    CompletionPercentage: pct
+  };
+}
+
+function getSalatStatistics(profileID) {
+  const history = getSalatHistory(profileID);
+  const byDate = {};
+  let totalDone = 0;
+  let perfectDays = 0;
+
+  history.forEach(r => {
+    byDate[r.Date] = r.CompletedCount;
+    totalDone += r.CompletedCount;
+    if (r.CompletedCount === 5) perfectDays++;
+  });
+
+  // Streak calculation in Asia/Dhaka
+  let streak = 0;
+  const cursor = new Date();
+  let key = Utilities.formatDate(cursor, TIMEZONE, 'yyyy-MM-dd');
+  if ((byDate[key] || 0) < 5) {
+    cursor.setDate(cursor.getDate() - 1);
+    key = Utilities.formatDate(cursor, TIMEZONE, 'yyyy-MM-dd');
+  }
+  while ((byDate[key] || 0) === 5) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+    key = Utilities.formatDate(cursor, TIMEZONE, 'yyyy-MM-dd');
+  }
+
+  // Last 7 days completion rate
+  let weekDone = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const k = Utilities.formatDate(d, TIMEZONE, 'yyyy-MM-dd');
+    weekDone += (byDate[k] || 0);
+  }
+
+  return {
+    ProfileID: profileID,
+    totalDone: totalDone,
+    perfectDays: perfectDays,
+    streak: streak,
+    weeklyRate: Math.round((weekDone / 35) * 100)
+  };
+}
+
+/* ============================================================
+ * HTTP ROUTERS (doGet & doPost)
+ * ============================================================ */
+
 function doGet(e) {
   try {
-    const sheet = getOrInitSheet();
-    const lastRow = sheet.getLastRow();
+    const p = (e && e.parameter) || {};
+    const action = p.action || 'getKidsProfiles';
 
-    if (lastRow <= 1) {
-      return jsonResponse({ status: 'success', records: [] });
+    if (action === 'getKidsProfiles') {
+      const includeInactive = p.includeInactive === 'true';
+      return jsonResponse({ status: 'success', profiles: getKidsProfiles(includeInactive) });
+    }
+    if (action === 'getDailySalat') {
+      return jsonResponse({ status: 'success', record: getDailySalat(p.profileID, p.date) });
+    }
+    if (action === 'getSalatHistory') {
+      return jsonResponse({ status: 'success', records: getSalatHistory(p.profileID, p.startDate, p.endDate) });
+    }
+    if (action === 'getSalatStatistics') {
+      return jsonResponse({ status: 'success', stats: getSalatStatistics(p.profileID) });
+    }
+    if (action === 'getAllFamilyData') {
+      const profiles = getKidsProfiles(true);
+      const sheet = getOrInitSheet(RECORDS_SHEET, RECORDS_HEADERS);
+      const lastRow = sheet.getLastRow();
+      const records = lastRow > 1
+        ? sheet.getRange(2, 1, lastRow - 1, RECORDS_HEADERS.length).getValues()
+            .filter(r => r[1] && r[2])
+            .map(r => ({
+              RecordID: String(r[0]),
+              ProfileID: String(r[1]),
+              Date: normalizeDate(r[2]),
+              Fajr: r[3] || 'Pending',
+              Dhuhr: r[4] || 'Pending',
+              Asr: r[5] || 'Pending',
+              Maghrib: r[6] || 'Pending',
+              Isha: r[7] || 'Pending',
+              CompletedCount: Number(r[8]) || 0,
+              CompletionPercentage: String(r[9] || '0%')
+            }))
+        : [];
+      return jsonResponse({ status: 'success', profiles: profiles, records: records });
     }
 
-    const values = sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
-    const records = values
-      .filter(row => row[0])
-      .map(row => ({
-        Date: normalizeDate(row[0]),
-        Fajr: row[1] || 'Pending',
-        Dhuhr: row[2] || 'Pending',
-        Asr: row[3] || 'Pending',
-        Maghrib: row[4] || 'Pending',
-        Isha: row[5] || 'Pending',
-        'Completed Count': Number(row[6]) || 0,
-        'Completion %': String(row[7] || '0%')
-      }));
-
-    // Sort newest date first
-    records.sort((a, b) => b.Date.localeCompare(a.Date));
-
-    return jsonResponse({ status: 'success', records: records });
+    return jsonResponse({ status: 'error', message: 'Unknown action: ' + action });
   } catch (err) {
     return jsonResponse({ status: 'error', message: err.message });
   }
 }
 
-/**
- * POST Endpoint: Create or update a prayer status for a given date.
- * Prevents duplicate date rows using LockService.
- * Payload: { action: "updatePrayer", date: "YYYY-MM-DD", prayer: "Fajr", status: "Done"|"Pending" }
- */
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(10000); // wait up to 10s to prevent duplicate rows on rapid taps
-
+    lock.waitLock(10000);
     const body = JSON.parse(e.postData.contents || '{}');
-    const prayer = body.prayer;
-    const status = body.status === 'Done' ? 'Done' : 'Pending';
-    const dateStr = body.date
-      ? String(body.date).trim()
-      : Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd');
+    const action = body.action;
 
-    if (PRAYERS.indexOf(prayer) === -1) {
-      return jsonResponse({ status: 'error', message: 'Invalid prayer name.' });
+    if (action === 'addKidProfile') {
+      return jsonResponse({ status: 'success', profile: addKidProfile(body) });
+    }
+    if (action === 'updateKidProfile') {
+      return jsonResponse({ status: 'success', profile: updateKidProfile(body) });
+    }
+    if (action === 'deactivateKidProfile') {
+      return jsonResponse({ status: 'success', result: deactivateKidProfile(body.profileID) });
+    }
+    if (action === 'updateSalat') {
+      const res = updateSalat(body.profileID, body.date, body.prayer, body.status);
+      return jsonResponse({ status: 'success', result: res });
     }
 
-    const sheet = getOrInitSheet();
-    const lastRow = sheet.getLastRow();
-    const prayerColIndex = PRAYERS.indexOf(prayer) + 2; // Col B=2 ... F=6
-
-    let targetRow = -1;
-    if (lastRow > 1) {
-      const dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-      for (let i = 0; i < dates.length; i++) {
-        if (normalizeDate(dates[i][0]) === dateStr) {
-          targetRow = i + 2;
-          break;
-        }
-      }
-    }
-
-    // Create a new row if this date does not exist yet
-    if (targetRow === -1) {
-      const newRow = [dateStr, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%'];
-      sheet.appendRow(newRow);
-      targetRow = sheet.getLastRow();
-      // Ensure Date cell is stored as plain text so Sheets never shifts timezone
-      sheet.getRange(targetRow, 1).setNumberFormat('@').setValue(dateStr);
-    }
-
-    // Update the specific prayer cell
-    sheet.getRange(targetRow, prayerColIndex).setValue(status);
-
-    // Recalculate Completed Count & Completion %
-    const prayerValues = sheet.getRange(targetRow, 2, 1, 5).getValues()[0];
-    const completedCount = prayerValues.filter(v => v === 'Done').length;
-    const completionPct = Math.round((completedCount / 5) * 100) + '%';
-
-    sheet.getRange(targetRow, 7).setValue(completedCount);
-    sheet.getRange(targetRow, 8).setValue(completionPct);
-
-    return jsonResponse({
-      status: 'success',
-      date: dateStr,
-      prayer: prayer,
-      value: status,
-      completedCount: completedCount,
-      completionPct: completionPct
-    });
+    return jsonResponse({ status: 'error', message: 'Unknown POST action: ' + action });
   } catch (err) {
     return jsonResponse({ status: 'error', message: err.message });
   } finally {
@@ -195,10 +416,10 @@ function doPost(e) {
 }
 
 /**
- * Run this once manually in Apps Script Editor if you want to
- * initialize the Google Sheet right away.
+ * Run once manually to initialize both Google Sheets worksheets.
  */
-function setupSheet() {
-  getOrInitSheet();
-  Logger.log('SalatRecords sheet is initialized and ready!');
+function setupSheets() {
+  getOrInitSheet(PROFILES_SHEET, PROFILES_HEADERS);
+  getOrInitSheet(RECORDS_SHEET, RECORDS_HEADERS);
+  Logger.log('KidsProfiles and SalatRecords worksheets are initialized!');
 }
