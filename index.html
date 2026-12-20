@@ -214,13 +214,52 @@
       <!-- Five Prayer Cards -->
       <div id="prayerCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
 
+      <!-- Quran Recitation -->
+      <div id="quranCard" class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border-2 border-emerald-100 transition-all">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+          <div class="flex items-start sm:items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-50 to-amber-50 border border-emerald-200 shadow-sm flex items-center justify-center text-4xl shrink-0">
+              📖
+            </div>
+            <div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h3 class="font-display text-xl sm:text-2xl font-bold text-gray-800">Quran Recitation</h3>
+                <span id="quranStatusBadge" class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200">
+                  Not logged yet
+                </span>
+              </div>
+              <p class="text-sm text-gray-600 font-medium mt-0.5">
+                How many Para of the Quran did you recite on this day?
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 md:shrink-0">
+            <div class="flex items-center bg-cream border-2 border-emerald-200 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-200/70 rounded-2xl overflow-hidden transition">
+              <input id="quranParaInput" type="number" min="0" max="30" step="0.5" inputmode="decimal" placeholder="0"
+                aria-label="Number of Para recited"
+                onkeydown="if(event.key==='Enter'){saveQuranPara();}"
+                class="w-full sm:w-28 px-4 py-3 bg-transparent font-display text-xl font-bold text-gray-800 text-center focus:outline-none" />
+              <span class="px-3.5 py-3 bg-emerald-50/80 border-l border-emerald-200 text-sm font-display font-semibold text-emerald-700 whitespace-nowrap">
+                Para
+              </span>
+            </div>
+            <button id="saveQuranBtn" type="button" onclick="saveQuranPara()"
+              class="card-tap px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-display font-semibold text-base shadow-sm transition cursor-pointer whitespace-nowrap">
+              Save
+            </button>
+          </div>
+        </div>
+        <p class="text-xs text-gray-500 mt-3">Enter a number from 0 to 30 (for example: 1, 2, or 0.5 for half a Para).</p>
+      </div>
+
       <!-- Progress, Streaks & Badges -->
       <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-emerald-100">
         <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2 mb-5">
           <span>🌟</span> <span id="progressOwnerTitle">My</span> Progress & Achievements
         </h3>
 
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 mb-6">
           <div class="rounded-2xl p-4 bg-emerald-50/70 border border-emerald-100 text-center">
             <div class="text-2xl mb-1">🔥</div>
             <div id="statStreak" class="font-display text-2xl sm:text-3xl font-bold text-emerald-700">0</div>
@@ -240,6 +279,11 @@
             <div class="text-2xl mb-1">🤲</div>
             <div id="statTotalDone" class="font-display text-2xl sm:text-3xl font-bold text-purple-700">0</div>
             <div class="text-xs font-semibold text-gray-600 mt-0.5">Total Prayers Done</div>
+          </div>
+          <div class="col-span-2 md:col-span-1 rounded-2xl p-4 bg-teal-50/70 border border-teal-100 text-center">
+            <div class="text-2xl mb-1">📖</div>
+            <div id="statTotalPara" class="font-display text-2xl sm:text-3xl font-bold text-teal-700">0</div>
+            <div class="text-xs font-semibold text-gray-600 mt-0.5">Total Para Recited</div>
           </div>
         </div>
 
@@ -274,7 +318,7 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
           <div class="rounded-2xl p-4 bg-emerald-50 border border-emerald-100 flex items-center gap-3.5">
             <div class="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-xl shadow-sm">✅</div>
             <div><div class="text-xs font-bold uppercase text-emerald-700">Total Completed</div><div id="histTotalDone" class="font-display text-2xl font-bold text-gray-800">0</div></div>
@@ -286,6 +330,10 @@
           <div class="rounded-2xl p-4 bg-amber-50 border border-amber-200/70 flex items-center gap-3.5">
             <div class="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-xl shadow-sm">📈</div>
             <div><div class="text-xs font-bold uppercase text-gold-600">Completion Rate</div><div id="histOverallRate" class="font-display text-2xl font-bold text-gray-800">0%</div></div>
+          </div>
+          <div class="rounded-2xl p-4 bg-teal-50 border border-teal-100 flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-white flex items-center justify-center text-xl shadow-sm">📖</div>
+            <div><div class="text-xs font-bold uppercase text-teal-700">Quran Recited</div><div id="histTotalPara" class="font-display text-2xl font-bold text-gray-800">0 Para</div></div>
           </div>
         </div>
       </div>
@@ -301,6 +349,7 @@
                 <th class="py-3.5 px-2 text-center font-bold">Asr</th>
                 <th class="py-3.5 px-2 text-center font-bold">Maghrib</th>
                 <th class="py-3.5 px-2 text-center font-bold">Isha</th>
+                <th class="py-3.5 px-3 text-center font-bold">Quran (Para)</th>
                 <th class="py-3.5 px-4 text-right font-bold">Daily %</th>
               </tr>
             </thead>
@@ -351,6 +400,7 @@
                 <th class="py-3 px-3 text-center">Status</th>
                 <th class="py-3 px-3 text-center">Weekly %</th>
                 <th class="py-3 px-3 text-center">Monthly %</th>
+                <th class="py-3 px-3 text-center">Quran (7d)</th>
                 <th class="py-3 px-3 text-center">Streak</th>
                 <th class="py-3 px-4 text-right">Actions</th>
               </tr>
@@ -455,8 +505,9 @@
     let selectedProfileId = null; // Must be explicitly selected on load
     let selectedAvatar = AVATARS[0];
     let profiles = [];
-    let allRecords = []; // Array of { RecordID, ProfileID, Date, Fajr..Isha }
+    let allRecords = []; // Array of { RecordID, ProfileID, Date, Fajr..Isha, QuranPara }
     let isSaving = false;
+    let isSavingQuran = false;
     let toastTimer = null;
 
     // --- Date Helpers (Asia/Dhaka) ---
@@ -475,6 +526,14 @@
     }
     function countDone(rec) {
       return rec ? PRAYERS.reduce((s, p) => s + (rec[p.key] === 'Done' ? 1 : 0), 0) : 0;
+    }
+    function getQuranPara(rec) {
+      const val = rec && rec.QuranPara !== undefined && rec.QuranPara !== '' ? Number(rec.QuranPara) : 0;
+      if (!isFinite(val) || val < 0) return 0;
+      return Math.round(Math.min(val, 30) * 100) / 100;
+    }
+    function formatPara(val) {
+      return String(Math.round((Number(val) || 0) * 100) / 100);
     }
     function getProfileById(id) {
       return profiles.find(p => p.ProfileID === id) || null;
@@ -538,8 +597,8 @@
         const yest = new Date(); yest.setDate(yest.getDate() - 1);
         const yKey = getDhakaDateString(yest);
         allRecords = [
-          { RecordID: 'REC001', ProfileID: 'KID001', Date: yKey, Fajr: 'Done', Dhuhr: 'Done', Asr: 'Done', Maghrib: 'Done', Isha: 'Done' },
-          { RecordID: 'REC002', ProfileID: 'KID002', Date: yKey, Fajr: 'Done', Dhuhr: 'Done', Asr: 'Pending', Maghrib: 'Done', Isha: 'Done' }
+          { RecordID: 'REC001', ProfileID: 'KID001', Date: yKey, Fajr: 'Done', Dhuhr: 'Done', Asr: 'Done', Maghrib: 'Done', Isha: 'Done', QuranPara: 1 },
+          { RecordID: 'REC002', ProfileID: 'KID002', Date: yKey, Fajr: 'Done', Dhuhr: 'Done', Asr: 'Pending', Maghrib: 'Done', Isha: 'Done', QuranPara: 0.5 }
         ];
         saveLocal();
       }
@@ -642,15 +701,20 @@
       }
       grid.innerHTML = active.map(p => {
         const recMap = getRecordsMapForProfile(p.ProfileID);
-        const doneToday = countDone(recMap[todayKey]);
+        const todayRec = recMap[todayKey];
+        const doneToday = countDone(todayRec);
+        const paraToday = getQuranPara(todayRec);
         return `
           <button onclick="selectProfile('${p.ProfileID}')"
             class="card-tap bg-white rounded-3xl p-6 border-2 border-emerald-100 hover:border-emerald-400 shadow-sm hover:shadow-md flex flex-col items-center gap-3 cursor-pointer">
             <div class="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-50 to-amber-50 border-2 border-emerald-200 flex items-center justify-center text-5xl shadow-inner">${p.Avatar}</div>
             <div class="font-display text-xl font-bold text-gray-800">${p.ChildName}</div>
-            <span class="text-xs font-bold px-3 py-1 rounded-full ${doneToday === 5 ? 'bg-gold-100 text-gold-600' : 'bg-emerald-50 text-emerald-700'}">
-              ${doneToday}/5 Today ${doneToday === 5 ? '🏆' : ''}
-            </span>
+            <div class="flex items-center justify-center gap-1.5 flex-wrap">
+              <span class="text-xs font-bold px-3 py-1 rounded-full ${doneToday === 5 ? 'bg-gold-100 text-gold-600' : 'bg-emerald-50 text-emerald-700'}">
+                ${doneToday}/5 Today ${doneToday === 5 ? '🏆' : ''}
+              </span>
+              ${paraToday > 0 ? `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-700">📖 ${formatPara(paraToday)} Para</span>` : ''}
+            </div>
           </button>`;
       }).join('');
     }
@@ -663,13 +727,13 @@
 
       let rec = allRecords.find(r => r.ProfileID === selectedProfileId && r.Date === selectedDate);
       if (!rec) {
-        rec = { RecordID: 'REC_LOCAL_' + Date.now(), ProfileID: selectedProfileId, Date: selectedDate, Fajr: 'Pending', Dhuhr: 'Pending', Asr: 'Pending', Maghrib: 'Pending', Isha: 'Pending' };
+        rec = { RecordID: 'REC_LOCAL_' + Date.now(), ProfileID: selectedProfileId, Date: selectedDate, Fajr: 'Pending', Dhuhr: 'Pending', Asr: 'Pending', Maghrib: 'Pending', Isha: 'Pending', QuranPara: 0 };
         allRecords.push(rec);
       }
       const nextStatus = rec[prayerKey] === 'Done' ? 'Pending' : 'Done';
       rec[prayerKey] = nextStatus;
       saveLocal();
-      renderTodayPage();
+      renderTodayPage(true);
       renderProgressAndBadges();
 
       if (nextStatus === 'Done') {
@@ -700,13 +764,75 @@
       isSaving = false;
     }
 
+    // --- Quran Recitation Save (Strictly linked to selectedProfileId & selectedDate) ---
+    async function saveQuranPara() {
+      if (!selectedProfileId) { showToast('Please select a profile first!', '⚠️'); showView('profiles'); return; }
+      if (isSavingQuran) return;
+
+      const input = document.getElementById('quranParaInput');
+      const saveBtn = document.getElementById('saveQuranBtn');
+      const rawStr = input.value.trim();
+      const rawNum = rawStr === '' ? 0 : Number(rawStr);
+
+      if (!isFinite(rawNum) || rawNum < 0 || rawNum > 30) {
+        showToast('Please enter a valid number between 0 and 30 Para.', '⚠️');
+        input.focus();
+        return;
+      }
+
+      const cleanPara = Math.round(rawNum * 100) / 100;
+      isSavingQuran = true;
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      let rec = allRecords.find(r => r.ProfileID === selectedProfileId && r.Date === selectedDate);
+      if (!rec) {
+        rec = { RecordID: 'REC_LOCAL_' + Date.now(), ProfileID: selectedProfileId, Date: selectedDate, Fajr: 'Pending', Dhuhr: 'Pending', Asr: 'Pending', Maghrib: 'Pending', Isha: 'Pending', QuranPara: cleanPara };
+        allRecords.push(rec);
+      } else {
+        rec.QuranPara = cleanPara;
+      }
+      saveLocal();
+      renderTodayPage();
+      renderProgressAndBadges();
+
+      const child = getProfileById(selectedProfileId);
+      if (cleanPara > 0) {
+        playChime(false);
+        fireConfetti(false);
+        showToast(`MashaAllah ${child.ChildName}! Saved ${formatPara(cleanPara)} Para!`, '📖');
+      } else {
+        showToast('Quran recitation updated to 0 Para.', 'ℹ️');
+      }
+
+      if (apiUrl) {
+        setLoading(true);
+        try {
+          await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'updateQuranPara', profileID: selectedProfileId, date: selectedDate, quranPara: cleanPara })
+          });
+        } catch (e) {
+          showToast('Saved locally. Will sync when online.', '☁️');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save';
+      isSavingQuran = false;
+    }
+
     // --- Render Today Page ---
-    function renderTodayPage() {
+    function renderTodayPage(preserveQuranInput = false) {
       const p = getProfileById(selectedProfileId);
       const recMap = getRecordsMapForProfile(selectedProfileId);
       const rec = recMap[selectedDate] || {};
       const done = countDone(rec);
       const pct = Math.round((done / 5) * 100);
+      const para = getQuranPara(rec);
       const isToday = selectedDate === todayKey;
 
       document.getElementById('todayHeroAvatar').textContent = p.Avatar;
@@ -719,6 +845,22 @@
       document.getElementById('progressBarFill').style.width = `${pct}%`;
       document.getElementById('allDoneBanner').classList.toggle('hidden', done !== 5);
       document.getElementById('allDoneText').textContent = `MashaAllah, ${p.ChildName}! You completed all 5 prayers today!`;
+
+      const quranCard = document.getElementById('quranCard');
+      const quranBadge = document.getElementById('quranStatusBadge');
+      const quranInput = document.getElementById('quranParaInput');
+      if (quranCard && quranBadge && quranInput) {
+        quranCard.className = para > 0
+          ? 'bg-gradient-to-r from-emerald-50/80 via-white to-amber-50/60 rounded-3xl p-5 sm:p-6 shadow-sm border-2 border-emerald-400 transition-all'
+          : 'bg-white rounded-3xl p-5 sm:p-6 shadow-sm border-2 border-emerald-100 transition-all';
+        quranBadge.className = para > 0
+          ? 'text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-500 text-white'
+          : 'text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-500 border border-gray-200';
+        quranBadge.textContent = para > 0 ? `✓ ${formatPara(para)} Para Logged` : 'Not logged yet';
+        if (!preserveQuranInput) {
+          quranInput.value = para > 0 ? formatPara(para) : '';
+        }
+      }
 
       document.getElementById('prayerCardsGrid').innerHTML = PRAYERS.map(pr => {
         const isDone = rec[pr.key] === 'Done';
@@ -738,8 +880,13 @@
 
     function calcStatsForProfile(pid) {
       const recMap = getRecordsMapForProfile(pid);
-      let totalDone = 0, perfectDays = 0;
-      Object.values(recMap).forEach(r => { const c = countDone(r); totalDone += c; if (c === 5) perfectDays++; });
+      let totalDone = 0, totalQuranPara = 0, perfectDays = 0;
+      Object.values(recMap).forEach(r => {
+        const c = countDone(r);
+        totalDone += c;
+        totalQuranPara += getQuranPara(r);
+        if (c === 5) perfectDays++;
+      });
 
       let streak = 0;
       const cur = new Date();
@@ -747,14 +894,23 @@
       if (countDone(recMap[k]) < 5) { cur.setDate(cur.getDate() - 1); k = getDhakaDateString(cur); }
       while (countDone(recMap[k]) === 5) { streak++; cur.setDate(cur.getDate() - 1); k = getDhakaDateString(cur); }
 
-      let wDone = 0, mDone = 0;
+      let wDone = 0, mDone = 0, wPara = 0;
       for (let i = 0; i < 30; i++) {
         const d = new Date(); d.setDate(d.getDate() - i);
-        const c = countDone(recMap[getDhakaDateString(d)]);
+        const rec = recMap[getDhakaDateString(d)];
+        const c = countDone(rec);
         mDone += c;
-        if (i < 7) wDone += c;
+        if (i < 7) { wDone += c; wPara += getQuranPara(rec); }
       }
-      return { totalDone, perfectDays, streak, weeklyRate: Math.round((wDone / 35) * 100), monthlyRate: Math.round((mDone / 150) * 100) };
+      return {
+        totalDone,
+        totalQuranPara: Math.round(totalQuranPara * 100) / 100,
+        weeklyQuranPara: Math.round(wPara * 100) / 100,
+        perfectDays,
+        streak,
+        weeklyRate: Math.round((wDone / 35) * 100),
+        monthlyRate: Math.round((mDone / 150) * 100)
+      };
     }
 
     function renderProgressAndBadges() {
@@ -765,6 +921,7 @@
       document.getElementById('statWeekly').textContent = `${st.weeklyRate}%`;
       document.getElementById('statPerfectDays').textContent = st.perfectDays;
       document.getElementById('statTotalDone').textContent = st.totalDone;
+      document.getElementById('statTotalPara').textContent = formatPara(st.totalQuranPara);
 
       const badges = [
         { title: 'First Complete Day', desc: 'Complete 5/5 in 1 day', icon: '🌱', unlocked: st.perfectDays >= 1 },
@@ -798,25 +955,38 @@
       const dates = Array.from(dateSet).filter(d => (yF === 'all' || d.slice(0,4) === yF) && (mF === 'all' || d.slice(5,7) === mF)).sort((a,b) => b.localeCompare(a));
 
       const tbody = document.getElementById('historyTableBody');
-      if (dates.length === 0) { tbody.innerHTML = ''; document.getElementById('historyEmptyState').classList.remove('hidden'); return; }
+      if (dates.length === 0) {
+        tbody.innerHTML = '';
+        document.getElementById('historyEmptyState').classList.remove('hidden');
+        document.getElementById('histTotalDone').textContent = 0;
+        document.getElementById('histTotalMissed').textContent = 0;
+        document.getElementById('histOverallRate').textContent = '0%';
+        document.getElementById('histTotalPara').textContent = '0 Para';
+        return;
+      }
       document.getElementById('historyEmptyState').classList.add('hidden');
 
-      let sDone = 0, sMissed = 0, sPoss = 0;
+      let sDone = 0, sMissed = 0, sPoss = 0, sPara = 0;
       tbody.innerHTML = dates.map(d => {
         const rec = recMap[d] || {};
         const isPast = d < todayKey;
         const c = countDone(rec);
-        sDone += c; sPoss += 5; if (isPast) sMissed += (5 - c);
+        const para = getQuranPara(rec);
+        sDone += c; sPoss += 5; sPara += para; if (isPast) sMissed += (5 - c);
         const cells = PRAYERS.map(pr => rec[pr.key] === 'Done'
           ? `<td class="py-3 px-2 text-center"><span class="inline-flex w-7 h-7 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">✓</span></td>`
           : isPast
             ? `<td class="py-3 px-2 text-center"><span class="inline-flex w-7 h-7 items-center justify-center rounded-full bg-rose-100 text-rose-500 font-bold text-xs">✕</span></td>`
             : `<td class="py-3 px-2 text-center"><span class="inline-flex w-7 h-7 items-center justify-center rounded-full bg-gray-100 text-gray-400 font-bold">•</span></td>`).join('');
-        return `<tr class="hover:bg-cream/60 cursor-pointer" onclick="selectedDate='${d}';showView('today');"><td class="py-3 px-4 font-semibold text-gray-800 whitespace-nowrap">${formatFriendlyDate(d)}</td>${cells}<td class="py-3 px-4 text-right font-display font-bold text-emerald-700">${Math.round((c/5)*100)}%</td></tr>`;
+        const paraCell = para > 0
+          ? `<td class="py-3 px-3 text-center whitespace-nowrap"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 font-display font-bold text-xs">📖 ${formatPara(para)}</span></td>`
+          : `<td class="py-3 px-3 text-center text-gray-300 font-semibold">—</td>`;
+        return `<tr class="hover:bg-cream/60 cursor-pointer" onclick="selectedDate='${d}';showView('today');"><td class="py-3 px-4 font-semibold text-gray-800 whitespace-nowrap">${formatFriendlyDate(d)}</td>${cells}${paraCell}<td class="py-3 px-4 text-right font-display font-bold text-emerald-700">${Math.round((c/5)*100)}%</td></tr>`;
       }).join('');
       document.getElementById('histTotalDone').textContent = sDone;
       document.getElementById('histTotalMissed').textContent = sMissed;
       document.getElementById('histOverallRate').textContent = `${sPoss ? Math.round((sDone / sPoss) * 100) : 0}%`;
+      document.getElementById('histTotalPara').textContent = `${formatPara(sPara)} Para`;
     }
 
     // --- Render Parent Dashboard ---
@@ -832,6 +1002,7 @@
             <td class="py-3.5 px-3 text-center"><span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-200 text-gray-600'}">${p.Status}</span></td>
             <td class="py-3.5 px-3 text-center font-display font-bold text-turquoise-600">${st.weeklyRate}%</td>
             <td class="py-3.5 px-3 text-center font-display font-bold text-emerald-700">${st.monthlyRate}%</td>
+            <td class="py-3.5 px-3 text-center font-display font-bold text-teal-700" title="Total: ${formatPara(st.totalQuranPara)} Para">📖 ${formatPara(st.weeklyQuranPara)}</td>
             <td class="py-3.5 px-3 text-center font-display font-bold text-gold-600">🔥 ${st.streak}</td>
             <td class="py-3.5 px-4 text-right space-x-1 whitespace-nowrap">
               <button onclick="openProfileFormModal('${p.ProfileID}')" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 cursor-pointer">Edit</button>

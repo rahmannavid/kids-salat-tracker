@@ -10,7 +10,7 @@
  *
  * Worksheet 2: SalatRecords
  * A: RecordID | B: ProfileID | C: Date | D: Fajr | E: Dhuhr | F: Asr
- * G: Maghrib  | H: Isha      | I: CompletedCount | J: CompletionPercentage | K: UpdatedAt
+ * G: Maghrib  | H: Isha      | I: CompletedCount | J: CompletionPercentage | K: UpdatedAt | L: QuranPara
  */
 
 const PROFILES_SHEET = 'KidsProfiles';
@@ -21,7 +21,7 @@ const PRAYERS        = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 const PROFILES_HEADERS = ['ProfileID', 'ChildName', 'Avatar', 'DateOfBirth', 'Status', 'CreatedAt'];
 const RECORDS_HEADERS  = [
   'RecordID', 'ProfileID', 'Date', 'Fajr', 'Dhuhr', 'Asr',
-  'Maghrib', 'Isha', 'CompletedCount', 'CompletionPercentage', 'UpdatedAt'
+  'Maghrib', 'Isha', 'CompletedCount', 'CompletionPercentage', 'UpdatedAt', 'QuranPara'
 ];
 
 // Optional: Set your Google Sheet ID if using a standalone script.
@@ -48,8 +48,29 @@ function getOrInitSheet(sheetName, headers) {
       .setHorizontalAlignment('center');
     sheet.setFrozenRows(1);
     headers.forEach((_, idx) => sheet.setColumnWidth(idx + 1, 125));
+  } else {
+    // Ensure newly added trailing header columns (e.g. QuranPara) exist on existing sheets
+    const existingCols = sheet.getLastColumn();
+    if (existingCols < headers.length) {
+      for (let col = existingCols + 1; col <= headers.length; col++) {
+        sheet.getRange(1, col)
+          .setValue(headers[col - 1])
+          .setFontWeight('bold')
+          .setBackground('#047857')
+          .setFontColor('#FFFFFF')
+          .setHorizontalAlignment('center');
+        sheet.setColumnWidth(col, 125);
+      }
+    }
   }
   return sheet;
+}
+
+function normalizeQuranPara(val) {
+  if (val === '' || val === null || val === undefined) return 0;
+  const num = Number(val);
+  if (!isFinite(num) || num < 0) return 0;
+  return Math.round(Math.min(num, 30) * 100) / 100;
 }
 
 function normalizeDate(val) {
@@ -211,7 +232,8 @@ function getSalatHistory(profileID, startDate, endDate) {
       Isha: r[7] || 'Pending',
       CompletedCount: Number(r[8]) || 0,
       CompletionPercentage: String(r[9] || '0%'),
-      UpdatedAt: String(r[10] || '')
+      UpdatedAt: String(r[10] || ''),
+      QuranPara: normalizeQuranPara(r[11])
     }))
     .filter(rec => {
       if (startDate && rec.Date < startDate) return false;
@@ -235,7 +257,8 @@ function getDailySalat(profileID, dateStr) {
     Maghrib: 'Pending',
     Isha: 'Pending',
     CompletedCount: 0,
-    CompletionPercentage: '0%'
+    CompletionPercentage: '0%',
+    QuranPara: 0
   };
 }
 
@@ -266,7 +289,7 @@ function updateSalat(profileID, dateStr, prayerName, status) {
   const ts = nowTimestamp();
   if (targetRow === -1) {
     const recId = nextSequentialId(sheet, 'REC');
-    sheet.appendRow([recId, profileID, cleanDate, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%', ts]);
+    sheet.appendRow([recId, profileID, cleanDate, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%', ts, 0]);
     targetRow = sheet.getLastRow();
     sheet.getRange(targetRow, 3).setNumberFormat('@').setValue(cleanDate);
   }
@@ -291,15 +314,64 @@ function updateSalat(profileID, dateStr, prayerName, status) {
   };
 }
 
+function updateQuranPara(profileID, dateStr, quranPara) {
+  if (!profileID) throw new Error('ProfileID is required.');
+  const foundProfile = findProfileRow(profileID);
+  if (!foundProfile) throw new Error('Invalid ProfileID. Profile does not exist.');
+
+  const raw = (quranPara === '' || quranPara === null || quranPara === undefined) ? 0 : Number(quranPara);
+  if (!isFinite(raw) || raw < 0 || raw > 30) {
+    throw new Error('Quran Para must be a number between 0 and 30.');
+  }
+  const cleanPara = Math.round(raw * 100) / 100;
+  const cleanDate = dateStr ? String(dateStr).trim() : todayDhaka();
+
+  const sheet = getOrInitSheet(RECORDS_SHEET, RECORDS_HEADERS);
+  const lastRow = sheet.getLastRow();
+
+  let targetRow = -1;
+  if (lastRow > 1) {
+    const keys = sheet.getRange(2, 2, lastRow - 1, 2).getValues(); // ProfileID, Date
+    for (let i = 0; i < keys.length; i++) {
+      if (String(keys[i][0]).trim() === String(profileID).trim() && normalizeDate(keys[i][1]) === cleanDate) {
+        targetRow = i + 2;
+        break;
+      }
+    }
+  }
+
+  const ts = nowTimestamp();
+  if (targetRow === -1) {
+    const recId = nextSequentialId(sheet, 'REC');
+    sheet.appendRow([recId, profileID, cleanDate, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%', ts, cleanPara]);
+    targetRow = sheet.getLastRow();
+    sheet.getRange(targetRow, 3).setNumberFormat('@').setValue(cleanDate);
+  } else {
+    sheet.getRange(targetRow, 11).setValue(ts);
+    sheet.getRange(targetRow, 12).setValue(cleanPara);
+  }
+
+  return {
+    ProfileID: profileID,
+    Date: cleanDate,
+    QuranPara: cleanPara,
+    UpdatedAt: ts
+  };
+}
+
 function getSalatStatistics(profileID) {
   const history = getSalatHistory(profileID);
   const byDate = {};
+  const paraByDate = {};
   let totalDone = 0;
+  let totalQuranPara = 0;
   let perfectDays = 0;
 
   history.forEach(r => {
     byDate[r.Date] = r.CompletedCount;
+    paraByDate[r.Date] = r.QuranPara;
     totalDone += r.CompletedCount;
+    totalQuranPara += r.QuranPara;
     if (r.CompletedCount === 5) perfectDays++;
   });
 
@@ -317,18 +389,22 @@ function getSalatStatistics(profileID) {
     key = Utilities.formatDate(cursor, TIMEZONE, 'yyyy-MM-dd');
   }
 
-  // Last 7 days completion rate
+  // Last 7 days completion rate and Quran Para
   let weekDone = 0;
+  let weeklyQuranPara = 0;
   for (let i = 0; i < 7; i++) {
     const d = new Date();
     d.setDate(d.getDate() - i);
     const k = Utilities.formatDate(d, TIMEZONE, 'yyyy-MM-dd');
     weekDone += (byDate[k] || 0);
+    weeklyQuranPara += (paraByDate[k] || 0);
   }
 
   return {
     ProfileID: profileID,
     totalDone: totalDone,
+    totalQuranPara: Math.round(totalQuranPara * 100) / 100,
+    weeklyQuranPara: Math.round(weeklyQuranPara * 100) / 100,
     perfectDays: perfectDays,
     streak: streak,
     weeklyRate: Math.round((weekDone / 35) * 100)
@@ -374,7 +450,8 @@ function doGet(e) {
               Maghrib: r[6] || 'Pending',
               Isha: r[7] || 'Pending',
               CompletedCount: Number(r[8]) || 0,
-              CompletionPercentage: String(r[9] || '0%')
+              CompletionPercentage: String(r[9] || '0%'),
+              QuranPara: normalizeQuranPara(r[11])
             }))
         : [];
       return jsonResponse({ status: 'success', profiles: profiles, records: records });
@@ -404,6 +481,10 @@ function doPost(e) {
     }
     if (action === 'updateSalat') {
       const res = updateSalat(body.profileID, body.date, body.prayer, body.status);
+      return jsonResponse({ status: 'success', result: res });
+    }
+    if (action === 'updateQuranPara') {
+      const res = updateQuranPara(body.profileID, body.date, body.quranPara);
       return jsonResponse({ status: 'success', result: res });
     }
 
