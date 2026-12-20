@@ -1,4 +1,4 @@
-# 🕌 My Salat Tracker
+# 🕌 Kid Salat Tracker
 
 ![HTML5](https://img.shields.io/badge/Frontend-HTML5%20%7C%20TailwindCSS-059669?style=for-the-badge)
 ![Backend](https://img.shields.io/badge/Backend-Google%20Apps%20Script-0D9488?style=for-the-badge)
