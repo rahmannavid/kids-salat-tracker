@@ -10,18 +10,22 @@
  *
  * Worksheet 2: SalatRecords
  * A: RecordID | B: ProfileID | C: Date | D: Fajr | E: Dhuhr | F: Asr
- * G: Maghrib  | H: Isha      | I: CompletedCount | J: CompletionPercentage | K: UpdatedAt | L: QuranPara
+ * G: Maghrib  | H: Isha      | I: CompletedCount | J: CompletionPercentage | K: UpdatedAt
+ * L: QuranFromPage | M: QuranToPage | N: QuranPages | O: QuranPara
  */
 
 const PROFILES_SHEET = 'KidsProfiles';
 const RECORDS_SHEET  = 'SalatRecords';
 const TIMEZONE       = 'Asia/Dhaka';
 const PRAYERS        = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+const MAX_QURAN_PAGE = 1000;
+const MAX_QURAN_PARA = 30;
 
 const PROFILES_HEADERS = ['ProfileID', 'ChildName', 'Avatar', 'DateOfBirth', 'Status', 'CreatedAt'];
 const RECORDS_HEADERS  = [
   'RecordID', 'ProfileID', 'Date', 'Fajr', 'Dhuhr', 'Asr',
-  'Maghrib', 'Isha', 'CompletedCount', 'CompletionPercentage', 'UpdatedAt', 'QuranPara'
+  'Maghrib', 'Isha', 'CompletedCount', 'CompletionPercentage', 'UpdatedAt',
+  'QuranFromPage', 'QuranToPage', 'QuranPages', 'QuranPara'
 ];
 
 // Optional: Set your Google Sheet ID if using a standalone script.
@@ -49,8 +53,17 @@ function getOrInitSheet(sheetName, headers) {
     sheet.setFrozenRows(1);
     headers.forEach((_, idx) => sheet.setColumnWidth(idx + 1, 125));
   } else {
-    // Ensure newly added trailing header columns (e.g. QuranPara) exist on existing sheets
+    // Ensure newly added trailing header columns exist on existing sheets
     const existingCols = sheet.getLastColumn();
+    if (sheetName === RECORDS_SHEET && existingCols >= 12 && String(sheet.getRange(1, 12).getValue()).trim() === 'QuranPara') {
+      sheet.getRange(1, 12)
+        .setValue('QuranFromPage')
+        .setFontWeight('bold')
+        .setBackground('#047857')
+        .setFontColor('#FFFFFF')
+        .setHorizontalAlignment('center');
+      sheet.setColumnWidth(12, 125);
+    }
     if (existingCols < headers.length) {
       for (let col = existingCols + 1; col <= headers.length; col++) {
         sheet.getRange(1, col)
@@ -66,11 +79,46 @@ function getOrInitSheet(sheetName, headers) {
   return sheet;
 }
 
+function normalizePageNumber(val) {
+  if (val === '' || val === null || val === undefined) return '';
+  const num = Number(val);
+  if (!isFinite(num) || !Number.isInteger(num) || num < 1 || num > MAX_QURAN_PAGE) return '';
+  return num;
+}
+
+function calcQuranPages(fromPage, toPage) {
+  if (fromPage === '' || toPage === '') return 0;
+  if (toPage < fromPage) return 0;
+  return toPage - fromPage + 1;
+}
+
 function normalizeQuranPara(val) {
   if (val === '' || val === null || val === undefined) return 0;
   const num = Number(val);
   if (!isFinite(num) || num < 0) return 0;
-  return Math.round(Math.min(num, 30) * 100) / 100;
+  return Math.round(Math.min(num, MAX_QURAN_PARA) * 100) / 100;
+}
+
+function mapRecordRow(r) {
+  const fromPage = normalizePageNumber(r[11]);
+  const toPage = normalizePageNumber(r[12]);
+  return {
+    RecordID: String(r[0]),
+    ProfileID: String(r[1]),
+    Date: normalizeDate(r[2]),
+    Fajr: r[3] || 'Pending',
+    Dhuhr: r[4] || 'Pending',
+    Asr: r[5] || 'Pending',
+    Maghrib: r[6] || 'Pending',
+    Isha: r[7] || 'Pending',
+    CompletedCount: Number(r[8]) || 0,
+    CompletionPercentage: String(r[9] || '0%'),
+    UpdatedAt: String(r[10] || ''),
+    QuranFromPage: fromPage,
+    QuranToPage: toPage,
+    QuranPages: calcQuranPages(fromPage, toPage),
+    QuranPara: normalizeQuranPara(r[14])
+  };
 }
 
 function normalizeDate(val) {
@@ -221,20 +269,7 @@ function getSalatHistory(profileID, startDate, endDate) {
   const rows = sheet.getRange(2, 1, lastRow - 1, RECORDS_HEADERS.length).getValues();
   return rows
     .filter(r => String(r[1]).trim() === String(profileID).trim() && r[2])
-    .map(r => ({
-      RecordID: String(r[0]),
-      ProfileID: String(r[1]),
-      Date: normalizeDate(r[2]),
-      Fajr: r[3] || 'Pending',
-      Dhuhr: r[4] || 'Pending',
-      Asr: r[5] || 'Pending',
-      Maghrib: r[6] || 'Pending',
-      Isha: r[7] || 'Pending',
-      CompletedCount: Number(r[8]) || 0,
-      CompletionPercentage: String(r[9] || '0%'),
-      UpdatedAt: String(r[10] || ''),
-      QuranPara: normalizeQuranPara(r[11])
-    }))
+    .map(mapRecordRow)
     .filter(rec => {
       if (startDate && rec.Date < startDate) return false;
       if (endDate && rec.Date > endDate) return false;
@@ -258,6 +293,9 @@ function getDailySalat(profileID, dateStr) {
     Isha: 'Pending',
     CompletedCount: 0,
     CompletionPercentage: '0%',
+    QuranFromPage: '',
+    QuranToPage: '',
+    QuranPages: 0,
     QuranPara: 0
   };
 }
@@ -289,7 +327,7 @@ function updateSalat(profileID, dateStr, prayerName, status) {
   const ts = nowTimestamp();
   if (targetRow === -1) {
     const recId = nextSequentialId(sheet, 'REC');
-    sheet.appendRow([recId, profileID, cleanDate, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%', ts, 0]);
+    sheet.appendRow([recId, profileID, cleanDate, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%', ts, '', '', 0, 0]);
     targetRow = sheet.getLastRow();
     sheet.getRange(targetRow, 3).setNumberFormat('@').setValue(cleanDate);
   }
@@ -314,18 +352,49 @@ function updateSalat(profileID, dateStr, prayerName, status) {
   };
 }
 
-function updateQuranPara(profileID, dateStr, quranPara) {
+function updateQuranRecitation(profileID, dateStr, fromPageRaw, toPageRaw, quranParaRaw) {
   if (!profileID) throw new Error('ProfileID is required.');
   const foundProfile = findProfileRow(profileID);
   if (!foundProfile) throw new Error('Invalid ProfileID. Profile does not exist.');
 
-  const raw = (quranPara === '' || quranPara === null || quranPara === undefined) ? 0 : Number(quranPara);
-  if (!isFinite(raw) || raw < 0 || raw > 30) {
-    throw new Error('Quran Para must be a number between 0 and 30.');
-  }
-  const cleanPara = Math.round(raw * 100) / 100;
-  const cleanDate = dateStr ? String(dateStr).trim() : todayDhaka();
+  const fromEmpty = fromPageRaw === '' || fromPageRaw === null || fromPageRaw === undefined;
+  const toEmpty = toPageRaw === '' || toPageRaw === null || toPageRaw === undefined;
+  const paraEmpty = quranParaRaw === '' || quranParaRaw === null || quranParaRaw === undefined;
 
+  let fromPage = '';
+  let toPage = '';
+  let pagesCount = 0;
+  let quranPara = 0;
+
+  if (!fromEmpty || !toEmpty) {
+    if (fromEmpty || toEmpty) {
+      throw new Error('Please enter both From Page and To Page numbers.');
+    }
+    const f = Number(fromPageRaw);
+    const t = Number(toPageRaw);
+    if (!isFinite(f) || !Number.isInteger(f) || f < 1 || f > MAX_QURAN_PAGE) {
+      throw new Error('From Page must be a whole number between 1 and ' + MAX_QURAN_PAGE + '.');
+    }
+    if (!isFinite(t) || !Number.isInteger(t) || t < 1 || t > MAX_QURAN_PAGE) {
+      throw new Error('To Page must be a whole number between 1 and ' + MAX_QURAN_PAGE + '.');
+    }
+    if (t < f) {
+      throw new Error('To Page must be greater than or equal to From Page.');
+    }
+    fromPage = f;
+    toPage = t;
+    pagesCount = t - f + 1;
+  }
+
+  if (!paraEmpty) {
+    const p = Number(quranParaRaw);
+    if (!isFinite(p) || p < 0 || p > MAX_QURAN_PARA) {
+      throw new Error('Quran Para must be a number between 0 and ' + MAX_QURAN_PARA + '.');
+    }
+    quranPara = Math.round(p * 100) / 100;
+  }
+
+  const cleanDate = dateStr ? String(dateStr).trim() : todayDhaka();
   const sheet = getOrInitSheet(RECORDS_SHEET, RECORDS_HEADERS);
   const lastRow = sheet.getLastRow();
 
@@ -343,18 +412,21 @@ function updateQuranPara(profileID, dateStr, quranPara) {
   const ts = nowTimestamp();
   if (targetRow === -1) {
     const recId = nextSequentialId(sheet, 'REC');
-    sheet.appendRow([recId, profileID, cleanDate, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%', ts, cleanPara]);
+    sheet.appendRow([recId, profileID, cleanDate, 'Pending', 'Pending', 'Pending', 'Pending', 'Pending', 0, '0%', ts, fromPage, toPage, pagesCount, quranPara]);
     targetRow = sheet.getLastRow();
     sheet.getRange(targetRow, 3).setNumberFormat('@').setValue(cleanDate);
   } else {
     sheet.getRange(targetRow, 11).setValue(ts);
-    sheet.getRange(targetRow, 12).setValue(cleanPara);
+    sheet.getRange(targetRow, 12, 1, 4).setValues([[fromPage, toPage, pagesCount, quranPara]]);
   }
 
   return {
     ProfileID: profileID,
     Date: cleanDate,
-    QuranPara: cleanPara,
+    QuranFromPage: fromPage,
+    QuranToPage: toPage,
+    QuranPages: pagesCount,
+    QuranPara: quranPara,
     UpdatedAt: ts
   };
 }
@@ -362,15 +434,19 @@ function updateQuranPara(profileID, dateStr, quranPara) {
 function getSalatStatistics(profileID) {
   const history = getSalatHistory(profileID);
   const byDate = {};
+  const pagesByDate = {};
   const paraByDate = {};
   let totalDone = 0;
+  let totalQuranPages = 0;
   let totalQuranPara = 0;
   let perfectDays = 0;
 
   history.forEach(r => {
     byDate[r.Date] = r.CompletedCount;
+    pagesByDate[r.Date] = r.QuranPages;
     paraByDate[r.Date] = r.QuranPara;
     totalDone += r.CompletedCount;
+    totalQuranPages += r.QuranPages;
     totalQuranPara += r.QuranPara;
     if (r.CompletedCount === 5) perfectDays++;
   });
@@ -389,20 +465,24 @@ function getSalatStatistics(profileID) {
     key = Utilities.formatDate(cursor, TIMEZONE, 'yyyy-MM-dd');
   }
 
-  // Last 7 days completion rate and Quran Para
+  // Last 7 days completion rate and Quran recitation
   let weekDone = 0;
+  let weeklyQuranPages = 0;
   let weeklyQuranPara = 0;
   for (let i = 0; i < 7; i++) {
     const d = new Date();
     d.setDate(d.getDate() - i);
     const k = Utilities.formatDate(d, TIMEZONE, 'yyyy-MM-dd');
     weekDone += (byDate[k] || 0);
+    weeklyQuranPages += (pagesByDate[k] || 0);
     weeklyQuranPara += (paraByDate[k] || 0);
   }
 
   return {
     ProfileID: profileID,
     totalDone: totalDone,
+    totalQuranPages: totalQuranPages,
+    weeklyQuranPages: weeklyQuranPages,
     totalQuranPara: Math.round(totalQuranPara * 100) / 100,
     weeklyQuranPara: Math.round(weeklyQuranPara * 100) / 100,
     perfectDays: perfectDays,
@@ -440,19 +520,7 @@ function doGet(e) {
       const records = lastRow > 1
         ? sheet.getRange(2, 1, lastRow - 1, RECORDS_HEADERS.length).getValues()
             .filter(r => r[1] && r[2])
-            .map(r => ({
-              RecordID: String(r[0]),
-              ProfileID: String(r[1]),
-              Date: normalizeDate(r[2]),
-              Fajr: r[3] || 'Pending',
-              Dhuhr: r[4] || 'Pending',
-              Asr: r[5] || 'Pending',
-              Maghrib: r[6] || 'Pending',
-              Isha: r[7] || 'Pending',
-              CompletedCount: Number(r[8]) || 0,
-              CompletionPercentage: String(r[9] || '0%'),
-              QuranPara: normalizeQuranPara(r[11])
-            }))
+            .map(mapRecordRow)
         : [];
       return jsonResponse({ status: 'success', profiles: profiles, records: records });
     }
@@ -483,8 +551,8 @@ function doPost(e) {
       const res = updateSalat(body.profileID, body.date, body.prayer, body.status);
       return jsonResponse({ status: 'success', result: res });
     }
-    if (action === 'updateQuranPara') {
-      const res = updateQuranPara(body.profileID, body.date, body.quranPara);
+    if (action === 'updateQuranRecitation') {
+      const res = updateQuranRecitation(body.profileID, body.date, body.fromPage, body.toPage, body.quranPara);
       return jsonResponse({ status: 'success', result: res });
     }
 
